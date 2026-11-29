@@ -65,6 +65,7 @@ export default function DetalheImprevisto() {
   const [campos, setCampos] = useState<CamposImprevisto | null>(null);
   const [erroEdicao, setErroEdicao] = useState("");
   const [sugerirReanalise, setSugerirReanalise] = useState(false);
+  const [confirmarEnvioIA, setConfirmarEnvioIA] = useState(false);
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
 
   // Uma ação por vez (editar, escolher estratégia, excluir...)
@@ -128,14 +129,20 @@ export default function DetalheImprevisto() {
   }
 
   function pedirNovaAnalise() {
-    if (!imprevisto) return;
-
+    if (!imprevisto || busy) return;
     clearError();
+    setConfirmarEnvioIA(true);
+  }
+
+  function autorizarNovaAnalise() {
+    if (!imprevisto || busy || !confirmarEnvioIA) return;
+    setConfirmarEnvioIA(false);
 
     void run(async () => {
       const nova = await reanalisarImprevisto(
         imprevisto.id,
         dadosDoImprevisto(imprevisto),
+        true,
       );
 
       setAnalise(nova);
@@ -395,6 +402,16 @@ export default function DetalheImprevisto() {
           </View>
         </View>
       </ScrollView>
+
+      <Modal
+        visible={confirmarEnvioIA}
+        title="Autorizar nova análise?"
+        message="Se você autorizar, seus dados financeiros resumidos e as informações deste imprevisto serão enviados ao Gemini para gerar uma análise personalizada. A autorização vale apenas para este envio."
+        confirmText="Autorizar e analisar"
+        cancelText="Cancelar"
+        onConfirm={autorizarNovaAnalise}
+        onCancel={() => setConfirmarEnvioIA(false)}
+      />
 
       {/* Confirmação de exclusão */}
       <Modal

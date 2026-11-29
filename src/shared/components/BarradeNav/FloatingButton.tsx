@@ -1,5 +1,5 @@
-import { useMemo, useState, type ComponentType } from 'react'
-import { Text, TouchableOpacity, View, Image, Modal, Pressable } from 'react-native'
+import { useId, useMemo, useState, type ComponentType } from 'react'
+import { Text, TouchableOpacity, View, Image, Modal, Platform, Pressable } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import MaskedView from '@react-native-masked-view/masked-view'
 import Svg, { Defs, Mask, Rect, Circle } from 'react-native-svg'
@@ -90,7 +90,31 @@ export function FloatingButton({
   const leftTabs = ABAS.slice(0, 3)
   const rightTabs = ABAS.slice(4, 7)
 
-  const barAltura = BAR_H + insetExtra
+  const web = Platform.OS === 'web'
+  const barAltura = web ? styles.maskContainer.height : BAR_H + insetExtra
+  const raioCanto = web ? styles.barra.borderTopLeftRadius : 20
+  const idComponente = useId()
+  const idMascara = web ? `navMask-${idComponente}` : 'navMask'
+
+  const recorteBarra = (
+    <Svg width="100%" height={barAltura}>
+      <Defs>
+        <Mask id={idMascara} x="0" y="0" width="100%" height={barAltura}>
+          <Rect width="100%" height={barAltura} fill="white" rx={raioCanto} />
+          {web && (
+            <Rect y={raioCanto} width="100%" height={barAltura - raioCanto} fill="white" />
+          )}
+          <Circle cx="50%" cy="0" r={NOTCH_R} fill="black" />
+        </Mask>
+      </Defs>
+      <Rect
+        width="100%"
+        height={barAltura}
+        fill={web ? Cores.fundo.navBarra : 'white'}
+        mask={`url(#${idMascara})`}
+      />
+    </Svg>
+  )
 
   function acionarMenu(chave: string) {
     setMenuAberto(false)
@@ -172,55 +196,16 @@ export function FloatingButton({
 
       {/* BARRA COM RECORTE CENTRAL */}
 
-      <MaskedViewJsx
-        style={styles.maskContainer}
-        maskElement={
-          <Svg
-            width="100%"
-            height={barAltura}
-          >
-            <Defs>
-              <Mask
-                id="navMask"
-                x="0"
-                y="0"
-                width="100%"
-                height={barAltura}
-              >
-
-                <Rect
-                  x="0"
-                  y="0"
-                  width="100%"
-                  height={barAltura}
-                  fill="white"
-                  rx="20"
-                />
-
-                <Circle
-                  cx="50%"
-                  cy="0"
-                  r={NOTCH_R}
-                  fill="black"
-                />
-
-              </Mask>
-            </Defs>
-
-            <Rect
-              x="0"
-              y="0"
-              width="100%"
-              height={barAltura}
-              fill="white"
-              mask="url(#navMask)"
-            />
-
-          </Svg>
-        }
-      >
-        <View style={styles.barra} />
-      </MaskedViewJsx>
+      {web ? (
+        // Na web, MaskedView exibe apenas a máscara. O SVG já traz a cor da barra.
+        <View style={[styles.maskContainer, { pointerEvents: 'none' }]}>
+          {recorteBarra}
+        </View>
+      ) : (
+        <MaskedViewJsx style={styles.maskContainer} maskElement={recorteBarra}>
+          <View style={styles.barra} />
+        </MaskedViewJsx>
+      )}
 
 
       {/* ÍCONES */}
