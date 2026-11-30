@@ -29,6 +29,7 @@ import {
 } from "../../features/menuMais/utils";
 
 import { perfilFinanceiroService } from "../../services/perfilFinanceiro";
+import { useAuth } from "../../features/authContext";
 
 // Limita o aumento de fonte do sistema.
 const LIMITE_FONTE = 1.1;
@@ -53,6 +54,7 @@ type Erros = {
 
 export default function FinancialData() {
   const roteador = useRouter();
+  const { avancarConfiguracaoInicial } = useAuth();
 
   const {
     rendaFixa: fixaSalva,
@@ -127,6 +129,7 @@ export default function FinancialData() {
         renda_variavel: valorVariavel,
         despesas_mensais: valorDespesas,
       });
+      await avancarConfiguracaoInicial("FINANCAS");
 
       // Calcula a renda total.
       const total = (valorFixa ?? 0) + (valorVariavel ?? 0);

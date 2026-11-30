@@ -12,7 +12,7 @@ import { Underline } from "../../shared/components/underline";
 import { styles } from "../../styles/escolhaStyles";
 
 import { useAuth } from "../../features/authContext";
-import { googleIdToken } from "../../services/google";
+import { GoogleButton } from "../../shared/components/GoogleButton";
 import { useAuthAction } from "../../shared/hooks/useAuthAction";
 
 // Mantido o mesmo limite de fonte do arquivo original.
@@ -37,23 +37,6 @@ export default function Escolha() {
       }
 
       roteador.push("/cadastro");
-    });
-  }
-
-  function entrarGoogle() {
-    void run(async () => {
-      // Exige confirmação antes de iniciar o Google.
-      if (!confirmouRequisitos) {
-        throw new Error(
-          "Para criar conta pelo Google, confirme sua maioridade e a leitura dos documentos legais."
-        );
-      }
-
-      const token = await googleIdToken();
-
-      if (token) {
-        await googleLogin(token, confirmouRequisitos);
-      }
     });
   }
 
@@ -154,24 +137,10 @@ export default function Escolha() {
           }
         />
 
-        <Button
-          variante="outline"
-          titulo={busy ? "Aguarde..." : "Google"}
-          onPress={entrarGoogle}
+        <GoogleButton
           disabled={busy || !confirmouRequisitos}
-          icone={
-            <Image
-              source={require(
-                "../../../assets/icones/google.png"
-              )}
-              style={{
-                width: 20,
-                height: 20,
-                marginRight: 8,
-                resizeMode: "contain",
-              }}
-            />
-          }
+          run={run}
+          onCredential={(idToken) => googleLogin(idToken, confirmouRequisitos)}
         />
       </View>
     </View>

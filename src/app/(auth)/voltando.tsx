@@ -11,7 +11,8 @@ import { BotaoVoltarAuth } from "../../shared/components/BotaoVoltar";
 import { styles } from "../../styles/voltandoStyles";
 
 import { useAuth } from "../../features/authContext";
-import { googleIdToken } from "../../services/google";
+import { GoogleButton } from "../../shared/components/GoogleButton";
+import { useAuthAction } from "../../shared/hooks/useAuthAction";
 
 // Mantém as fontes e os estilos da tela original.
 const LIMITE_FONTE = 1.1;
@@ -21,44 +22,13 @@ export default function Voltando() {
 
   const { googleLogin } = useAuth();
   const [aceiteGoogle, setAceiteGoogle] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, run, clearError } = useAuthAction();
 
   const podeContinuar = aceiteGoogle && !busy;
-
-  async function run(action: () => Promise<void>) {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await action();
-    } catch (erro) {
-      setError(
-        erro instanceof Error ? erro.message : "Ocorreu um erro. Tente novamente."
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
 
   function continuarEmail() {
     if (!podeContinuar) return;
     roteador.push("/login");
-  }
-
-  function entrarGoogle() {
-    if (!podeContinuar) return;
-    void run(async () => {
-      if (!aceiteGoogle) {
-        throw new Error(
-          "Confirme sua maioridade e a leitura dos documentos legais para continuar."
-        );
-      }
-      const token = await googleIdToken();
-      if (token) {
-        await googleLogin(token, aceiteGoogle);
-      }
-    });
   }
 
   return (
@@ -103,7 +73,7 @@ export default function Voltando() {
           aceito={aceiteGoogle}
           onChange={(marcado) => {
             setAceiteGoogle(marcado);
-            setError(null);
+            clearError();
           }}
           disabled={busy}
         />
@@ -126,22 +96,10 @@ export default function Voltando() {
           }
         />
 
-        <Button
-          variante="outline"
-          titulo={busy ? "Aguarde..." : "Google"}
-          onPress={entrarGoogle}
+        <GoogleButton
           disabled={!podeContinuar}
-          icone={
-            <Image
-              source={require("../../../assets/icones/google.png")}
-              style={{
-                width: 20,
-                height: 20,
-                marginRight: 8,
-                resizeMode: "contain",
-              }}
-            />
-          }
+          run={run}
+          onCredential={(idToken) => googleLogin(idToken, aceiteGoogle)}
         />
       </View>
     </View>

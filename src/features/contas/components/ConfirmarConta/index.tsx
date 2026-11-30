@@ -14,6 +14,7 @@ import {
   moedaParaNumero,
 } from '@/features/menuMais/utils'
 import { useFinanceiro } from '@/features/financeiroContext'
+import { errorMessage } from '@/services/api'
 import { diasAte, estaAberta, nomeCompetencia, type ContaDoMes } from '../../contasData'
 import { styles } from '../../styles'
 import { ModalCartao } from '../ContaUI'
@@ -45,6 +46,7 @@ export function ConfirmarContaConteudo({
     mascararMoeda(String(Math.round(conta.valorPrevisto * 100))),
   )
   const [erro, setErro] = useState('')
+  const [salvando, setSalvando] = useState(false)
 
   const entrada = conta.tipo === 'entrada'
   const palavra = entrada ? 'recebimento' : 'pagamento'
@@ -68,7 +70,8 @@ export function ConfirmarContaConteudo({
   const valorNumero = moedaParaNumero(valor)
   const diferenca = Math.round((valorNumero - conta.valorPrevisto) * 100) / 100
 
-  function confirmar() {
+  async function confirmar() {
+    if (salvando) return
     if (valorNumero <= 0) {
       setErro(`Informe o valor ${entrada ? 'recebido' : 'pago'}.`)
       return
@@ -87,19 +90,21 @@ export function ConfirmarContaConteudo({
       return
     }
 
-    const resultado = registrarBaixa({
-      transacaoId: conta.transacaoId,
-      competencia: conta.competencia,
-      dataRealizada: data,
-      valorRealizado: valorNumero,
-    })
-
-    if (resultado !== 'ok') {
-      setErro('Esse mês já foi registrado ou a conta não existe mais.')
-      return
+    setErro('')
+    setSalvando(true)
+    try {
+      await registrarBaixa({
+        transacaoId: conta.transacaoId,
+        competencia: conta.competencia,
+        dataRealizada: data,
+        valorRealizado: valorNumero,
+      })
+      aoFechar()
+    } catch (falha) {
+      setErro(errorMessage(falha))
+    } finally {
+      setSalvando(false)
     }
-
-    aoFechar()
   }
 
   return (
@@ -149,8 +154,8 @@ export function ConfirmarContaConteudo({
       ) : null}
 
       <View style={modal.botoes}>
-        <Button titulo={titulo} onPress={confirmar} />
-        <Button titulo="Cancelar" variante="botaotexto" onPress={aoFechar} />
+        <Button titulo={salvando ? 'Salvando…' : titulo} disabled={salvando} onPress={confirmar} />
+        <Button titulo="Cancelar" variante="botaotexto" disabled={salvando} onPress={aoFechar} />
       </View>
     </>
   )

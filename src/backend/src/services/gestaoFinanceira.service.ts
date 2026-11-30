@@ -1,6 +1,6 @@
 
 import { prisma } from "../lib/prisma.js";
-import { obterDiaFinanceiro, somarMovimentacoesRealizadas } from "./gestaoFinanceira.totais.js";
+import { obterDiaFinanceiro, somarMovimentacoesPendentes, somarMovimentacoesRealizadas } from "./gestaoFinanceira.totais.js";
 
 /*
  * Define os períodos disponíveis para consultar os indicadores.
@@ -124,69 +124,15 @@ async function obterTotaisIntervalo(
   inicio: Date,
   fim: Date,
 ): Promise<TotaisIntervalo> {
-  const [
-    receitasRecebidas,
-    receitasPendentes,
-    despesasPagas,
-    despesasPendentes,
-  ] = await Promise.all([
-    prisma.receita.findMany({
-      where: {
-        id_Usuario,
-        status: "RECEBIDA",
-        data_recebimento: { gte: inicio, lt: fim },
-      },
-      select: { valor: true },
-    }),
-
-    prisma.receita.findMany({
-      where: {
-        id_Usuario,
-        status: "PENDENTE",
-        data_recebimento: { gte: inicio, lt: fim },
-      },
-      select: { valor: true },
-    }),
-
-    prisma.despesa.findMany({
-      where: {
-        id_Usuario,
-        status: "PAGA",
-        data_pagamento: { gte: inicio, lt: fim },
-      },
-      select: { valor: true },
-    }),
-
-    prisma.despesa.findMany({
-      where: {
-        id_Usuario,
-        status: "PENDENTE",
-        data_vencimento: { gte: inicio, lt: fim },
-      },
-      select: { valor: true },
-    }),
+  const [realizadas, pendentes] = await Promise.all([
+    somarMovimentacoesRealizadas(prisma, id_Usuario, inicio, fim),
+    somarMovimentacoesPendentes(prisma, id_Usuario, inicio, fim),
   ]);
-
   return {
-    receitasRecebidas: receitasRecebidas.reduce(
-      (total, item) => total + converterParaNumero(item.valor),
-      0,
-    ),
-
-    receitasPendentes: receitasPendentes.reduce(
-      (total, item) => total + converterParaNumero(item.valor),
-      0,
-    ),
-
-    despesasPagas: despesasPagas.reduce(
-      (total, item) => total + converterParaNumero(item.valor),
-      0,
-    ),
-
-    despesasPendentes: despesasPendentes.reduce(
-      (total, item) => total + converterParaNumero(item.valor),
-      0,
-    ),
+    receitasRecebidas: realizadas.receitas,
+    receitasPendentes: pendentes.receitas,
+    despesasPagas: realizadas.despesas,
+    despesasPendentes: pendentes.despesas,
   };
 }
 
@@ -325,137 +271,16 @@ export async function obterResumoFinanceiro(
     dataReferencia,
   );
 
-  const {
-    receitas: totalReceitasRecebidas,
-    despesas: totalDespesasPagas,
-  } = await somarMovimentacoesRealizadas(prisma, id_Usuario, inicio, fim);
+  const totais = await obterTotaisIntervalo(id_Usuario, inicio, fim);
 
-  /*
-   * Consulta as receitas que ainda estão pendentes.
-   *
-   * Elas não entram no saldo realizado, pois o dinheiro
-   * ainda não foi confirmado como recebido.
-   *
-   * A data_recebimento funciona como data prevista
-   * para o recebimento, conforme o modelo atual.
-   */
-  const receitasPendentes = await prisma.receita.findMany({
-    where: {
-      id_Usuario,
-      status: "PENDENTE",
-      data_recebimento: {
-        gte: inicio,
-        lt: fim,
-      },
-    },
-    select: {
-      valor: true,
-    },
-  });
-
-  /*
-   * Consulta as despesas pendentes cujo vencimento
-   * pertence ao período solicitado.
-   *
-   * Essas despesas ainda não foram pagas, mas precisam
-   * ser consideradas na projeção financeira.
-   */
-  const despesasPendentes = await prisma.despesa.findMany({
-    where: {
-      id_Usuario,
-      status: "PENDENTE",
-      data_vencimento: {
-        gte: inicio,
-        lt: fim,
-      },
-    },
-    select: {
-      valor: true,
-    },
-  });
-
-  /*
-   * Soma as receitas que ainda estão pendentes.
-   */
-  const totalReceitasPendentes = receitasPendentes.reduce(
-    (total, receita) =>
-      total + converterParaNumero(receita.valor),
-    0,
-  );
-
-  /*
-   * Soma as despesas que ainda precisam ser pagas.
-   */
-  const totalDespesasPendentes = despesasPendentes.reduce(
-    (total, despesa) =>
-      total + converterParaNumero(despesa.valor),
-    0,
-  );
-
-  /*
-   * Calcula a movimentação líquida realizada no período.
-   *
-   * Fórmula:
-   * receitas recebidas - despesas pagas.
-   *
-   * ATENÇÃO:
-   * Este resultado não representa necessariamente todo
-   * o dinheiro disponível na conta do usuário.
-   * Ele representa apenas a movimentação líquida
-   * encontrada dentro do período consultado.
-   */
-  const saldoRealizado =
-    totalReceitasRecebidas - totalDespesasPagas;
-
-  /*
-   * Calcula a movimentação líquida projetada do período.
-   *
-   * Fórmula:
-   * receitas recebidas
-   * + receitas pendentes
-   * - despesas pagas
-   * - despesas pendentes.
-   *
-   * É uma projeção baseada nos registros cadastrados.
-   * Não representa uma garantia de recebimento ou pagamento.
-   */
-  const saldoProjetado =
-    totalReceitasRecebidas +
-    totalReceitasPendentes -
-    totalDespesasPagas -
-    totalDespesasPendentes;
-
-  /*
-   * Devolve os resultados organizados por assunto.
-   *
-   * O controller poderá enviar esse objeto como JSON
-   * para o aplicativo.
-   */
   return {
     periodo,
-
     dataReferencia,
-
     intervalo: {
       inicio: inicio.toISOString().slice(0, 10),
-
-      // A data final é exclusiva: não está incluída na consulta.
       fimExclusivo: fim.toISOString().slice(0, 10),
     },
-
-    receitas: {
-      recebidas: formatarValor(totalReceitasRecebidas),
-      pendentes: formatarValor(totalReceitasPendentes),
-    },
-
-    despesas: {
-      pagas: formatarValor(totalDespesasPagas),
-      pendentes: formatarValor(totalDespesasPendentes),
-    },
-
-    saldoRealizado: formatarValor(saldoRealizado),
-
-    saldoProjetado: formatarValor(saldoProjetado),
+    ...formatarResumoIntervalo(totais),
   };
 }
 
@@ -610,31 +435,33 @@ export async function obterDistribuicaoDespesas(
       ? obterIntervaloSemana(dataReferencia)
       : calcularIntervalo("MENSAL", dataReferencia);
 
-  const despesas = await prisma.despesa.findMany({
-    where: {
-      id_Usuario,
-      status: "PAGA",
-      data_pagamento: {
-        gte: intervalo.inicio,
-        lt: intervalo.fim,
+  const datas = { gte: intervalo.inicio, lt: intervalo.fim };
+  const camposCategoria = {
+    id_Categoria: true,
+    id_CategoriaPersonalizada: true,
+    Categoria: { select: { nome: true } },
+    CategoriaPersonalizada: { select: { nome: true } },
+  } as const;
+  const [despesasPagas, baixasDespesa] = await Promise.all([
+    prisma.despesa.findMany({
+      where: {
+        id_Usuario,
+        status: "PAGA",
+        OR: [{ data_pagamento: datas }, { data_pagamento: null, data_vencimento: datas }],
       },
-    },
-    select: {
-      valor: true,
-      id_Categoria: true,
-      id_CategoriaPersonalizada: true,
-      Categoria: {
-        select: {
-          nome: true,
-        },
-      },
-      CategoriaPersonalizada: {
-        select: {
-          nome: true,
-        },
-      },
-    },
-  });
+      select: { ...camposCategoria, valor: true },
+    }),
+    prisma.competenciaConta.findMany({
+      where: { dataRealizada: datas, despesa: { id_Usuario } },
+      select: { valorRealizado: true, despesa: { select: camposCategoria } },
+    }),
+  ]);
+  const despesas = [
+    ...despesasPagas,
+    ...baixasDespesa.flatMap(({ despesa, valorRealizado }) =>
+      despesa && valorRealizado !== null ? [{ ...despesa, valor: valorRealizado }] : [],
+    ),
+  ];
 
   const categorias = new Map<
     string,

@@ -821,6 +821,10 @@ export async function adicionarAporte(
 
       }
 
+      if (!meta.Mconfigurada) {
+        throw new HttpError(400, "Defina o valor objetivo da meta antes de movimentá-la.");
+      }
+
       const movimentacao =
 
         await tx.movimentacaoMeta.create({
@@ -1042,6 +1046,10 @@ export async function retirarDaMeta(
 
         );
 
+      }
+
+      if (!meta.Mconfigurada) {
+        throw new HttpError(400, "Defina o valor objetivo da meta antes de movimentá-la.");
       }
 
       const atual =
@@ -1709,81 +1717,100 @@ export async function obterAnalises(
  * Eles são salvos como metas ainda não configuradas, pois o usuário
  * definirá valores, prazos e prioridades posteriormente.
  */
+const filtroMetasIniciais = {
+  Mconfigurada: false,
+  Mvalor_objetivo: 0,
+  Mvalor_atual: 0,
+  Mvalor_periodo: null,
+  Mtipo: "LONGO_PRAZO",
+  Mmes_referencia: null,
+  Mprazo: null,
+  Mstatus: "EM_ANDAMENTO",
+  MovimentacaoMeta: { none: {} },
+} as const;
+
+export async function listarMetasIniciais(id_Usuario: number) {
+  return prisma.meta.findMany({
+    where: { id_Usuario, ...filtroMetasIniciais },
+    select: { id_Meta: true, Mnome: true },
+    orderBy: { id_Meta: "asc" },
+  });
+}
+
 export async function registrarMetasIniciais(
   id_Usuario: number,
-  nomes: string[],
+  nomes: unknown,
+  removerIds: unknown = [],
 ) {
-  if (!Array.isArray(nomes)) {
+  if (!Array.isArray(nomes) || !nomes.every((nome): nome is string => typeof nome === "string")) {
     throw new HttpError(400, "Informe uma lista válida de objetivos.");
   }
 
-  // Remove espaços extras, nomes vazios e opções repetidas.
-  const nomesValidos = [
-    ...new Set(
-      nomes
-        .filter((nome) => typeof nome === "string")
-        .map((nome) => nome.trim())
-        .filter((nome) => nome.length > 0),
-    ),
-  ];
+  if (!Array.isArray(removerIds) || !removerIds.every(
+    (id): id is number => typeof id === "number" && Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647,
+  )) {
+    throw new HttpError(400, "Informe os identificadores válidos dos objetivos a remover.");
+  }
 
-  if (nomesValidos.length > 10) {
+  const nomesValidos = new Map<string, string>();
+  for (const valor of nomes) {
+    const nome = valor.trim();
+    if (nome.length > 100) {
+      throw new HttpError(400, "O nome de cada objetivo deve ter até 100 caracteres.");
+    }
+
+    if (nome && !nomesValidos.has(nome.toLowerCase())) {
+      nomesValidos.set(nome.toLowerCase(), nome);
+    }
+  }
+
+  if (nomesValidos.size > 10) {
     throw new HttpError(400, "Selecione no máximo 10 objetivos.");
   }
 
-  if (nomesValidos.some((nome) => nome.length > 100)) {
-    throw new HttpError(
-      400,
-      "O nome de cada objetivo deve ter até 100 caracteres.",
-    );
-  }
-
   const metas = await prisma.$transaction(async (tx) => {
-    // Evita cadastrar novamente objetivos iniciais já enviados pelo usuário.
+    // Serializa as alterações da seleção feitas pelo mesmo usuário.
+    await tx.$queryRaw`SELECT "id_Usuario" FROM "Usuario" WHERE "id_Usuario" = ${id_Usuario} FOR UPDATE`;
     const existentes = await tx.meta.findMany({
-      where: {
-        id_Usuario,
-        Mconfigurada: false,
-        Mnome: { in: nomesValidos },
-      },
-      select: { Mnome: true },
+      where: { id_Usuario, ...filtroMetasIniciais },
+      select: { id_Meta: true, Mnome: true },
     });
 
-    const nomesExistentes = new Set(
-      existentes.map((meta) => meta.Mnome.toLowerCase()),
+    const selecionados = existentes.filter((meta) => nomesValidos.has(meta.Mnome.toLowerCase()));
+    const idsRemovidos = new Set(removerIds);
+    const paraRemover = existentes.filter((meta) =>
+      idsRemovidos.has(meta.id_Meta) && !nomesValidos.has(meta.Mnome.toLowerCase()),
     );
-
-    const novosNomes = nomesValidos.filter(
-      (nome) => !nomesExistentes.has(nome.toLowerCase()),
-    );
-
-    // Cria cada objetivo sem valor, prazo ou movimentação financeira.
-    for (const nome of novosNomes) {
-      await tx.meta.create({
-        data: {
+    if (paraRemover.length) {
+      await tx.meta.deleteMany({
+        where: {
           id_Usuario,
-          Mnome: nome,
-          Mvalor_objetivo: 0,
-          Mvalor_atual: 0,
-          Mvalor_periodo: null,
-          Mtipo: "LONGO_PRAZO",
-          Mmes_referencia: null,
-          Mprazo: null,
-          Mprioridade: "MEDIA",
-          Mstatus: "EM_ANDAMENTO",
-          Mconfigurada: false,
+          ...filtroMetasIniciais,
+          id_Meta: { in: paraRemover.map((meta) => meta.id_Meta) },
         },
       });
     }
 
-    // Retorna os objetivos iniciais desse usuário que foram solicitados.
+    const nomesExistentes = new Set(selecionados.map((meta) => meta.Mnome.toLowerCase()));
+    const ids = selecionados.map((meta) => meta.id_Meta);
+    for (const [chave, nome] of nomesValidos) {
+      if (nomesExistentes.has(chave)) continue;
+
+      const meta = await tx.meta.create({
+        data: {
+          id_Usuario,
+          Mnome: nome,
+          Mvalor_objetivo: 0,
+          Mtipo: "LONGO_PRAZO",
+        },
+        select: { id_Meta: true },
+      });
+      ids.push(meta.id_Meta);
+    }
+
     return tx.meta.findMany({
-      where: {
-        id_Usuario,
-        Mconfigurada: false,
-        Mnome: { in: nomesValidos },
-      },
-      orderBy: { Mdata_criacao: "asc" },
+      where: { id_Usuario, ...filtroMetasIniciais, id_Meta: { in: ids } },
+      orderBy: { id_Meta: "asc" },
     });
   });
 

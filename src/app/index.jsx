@@ -1,6 +1,13 @@
 import { Redirect } from "expo-router";
 import { useAuth } from "../features/authContext";
 
+const rotasConfiguracaoInicial = {
+  FINANCAS: "/configuracaoInicial/FinancialData",
+  RESERVA: "/configuracaoInicial/FutureSavings",
+  METAS: "/configuracaoInicial/FutureGoals",
+  VISAO: "/configuracaoInicial/FutureVision",
+};
+
 export default function Index() {
   const { user, senhaRedefinida } = useAuth();
 
@@ -19,5 +26,5 @@ export default function Index() {
     return <Redirect href="/onboarding/BemVindo" />;
   }
 
-  return <Redirect href="/paginaInicial" />;
+  return <Redirect href={rotasConfiguracaoInicial[user.etapaConfiguracaoInicial] ?? "/paginaInicial"} />;
 }

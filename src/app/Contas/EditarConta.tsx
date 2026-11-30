@@ -23,12 +23,13 @@ import {
   moedaParaNumero,
 } from "@/features/menuMais/utils";
 import { useFinanceiro } from "@/features/financeiroContext";
+import { errorMessage } from "@/services/api";
 import {
   competenciaAtual,
-  competenciaSeguinte,
   contaDoMes,
   mesPorExtenso,
-  partesData,
+  primeiraCompetenciaEditavel,
+  versaoNoMes,
   type TipoRecebimento,
 } from "@/features/contas/contasData";
 import { styles } from "@/features/contas/styles";
@@ -60,13 +61,14 @@ export default function EditarConta() {
     conta ? mascararMoeda(String(Math.round(conta.valorPrevisto * 100))) : "",
   );
   // Conta fixa: só o dia do mês. Conta avulsa: data completa.
-  const [dia, setDia] = useState(conta ? String(partesData(conta.dataVencimento)?.dia ?? "") : "");
+  const [dia, setDia] = useState(transacao ? String(versaoNoMes(transacao, competencia).dia) : "");
   const [data, setData] = useState(transacao?.data ?? "");
   const [tipoRecebimento, setTipoRecebimento] = useState<TipoRecebimento>(
     conta?.tipoRecebimento ?? "integral",
   );
   const [observacao, setObservacao] = useState(conta?.observacao ?? "");
   const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
 
   if (!transacao || !conta) {
     return (
@@ -86,10 +88,11 @@ export default function EditarConta() {
 
   // Mês a partir do qual a edição vai valer (se o mês aberto já foi
   // pago/recebido, vale só do mês seguinte)
-  const jaRegistrado = Boolean(conta.baixa);
-  const aPartirDe = jaRegistrado ? competenciaSeguinte(competencia) : competencia;
+  const aPartirDe = fixa ? primeiraCompetenciaEditavel(transacao, baixas, competencia) : competencia;
+  const jaRegistrado = aPartirDe !== competencia;
 
-  function salvar() {
+  async function salvar() {
+    if (salvando) return;
     if (!nome.trim()) {
       setErro("Informe o nome.");
       return;
@@ -114,20 +117,26 @@ export default function EditarConta() {
 
     setErro("");
 
-    editarTransacao(
-      transacao!.id,
-      {
-        nome,
-        valor: moedaParaNumero(valor),
-        dia: fixa ? Number(dia) : undefined,
-        data: fixa ? undefined : data,
-        observacao,
-        tipoRecebimento: entrada ? tipoRecebimento : undefined,
-      },
-      competencia,
-    );
-
-    voltar();
+    setSalvando(true);
+    try {
+      await editarTransacao(
+        transacao!.id,
+        {
+          nome,
+          valor: moedaParaNumero(valor),
+          dia: fixa ? Number(dia) : undefined,
+          data: fixa ? undefined : data,
+          observacao,
+          tipoRecebimento: entrada ? tipoRecebimento : undefined,
+        },
+        competencia,
+      );
+      voltar();
+    } catch (falha) {
+      setErro(errorMessage(falha));
+    } finally {
+      setSalvando(false);
+    }
   }
 
   return (
@@ -223,9 +232,9 @@ export default function EditarConta() {
               </Text>
             ) : null}
 
-            <Button titulo="Salvar alterações" onPress={salvar} />
+            <Button titulo={salvando ? "Salvando…" : "Salvar alterações"} disabled={salvando} onPress={salvar} />
             <View style={styles.espaco} />
-            <Button titulo="Cancelar" variante="outline" onPress={voltar} />
+            <Button titulo="Cancelar" variante="outline" disabled={salvando} onPress={voltar} />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

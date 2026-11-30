@@ -141,27 +141,44 @@ test("API de perfil e reinício financeiro", {
   });
 
   await t.test("grava o perfil financeiro em qualquer ordem e valida os campos", async () => {
-    assert.deepEqual(await requisitar("/perfil-financeiro", 200), { perfil: null });
-    await requisitar("/perfil-financeiro", 400, { metodo: "PUT" });
+    const perfilConta = await criarConta();
+    const token = perfilConta.token;
+    assert.deepEqual(await requisitar("/perfil-financeiro", 200, { token }), { perfil: null });
+    await requisitar("/perfil-financeiro", 400, { token, metodo: "PUT" });
     await requisitar("/perfil-financeiro/reserva", 400, {
-      metodo: "PATCH", json: { economia_futura: 1000, tempo_economia: 2_147_483_648 },
+      token, metodo: "PATCH", json: { economia_futura: 1000, tempo_economia: 2_147_483_648 },
     });
     const { perfil: reserva } = await requisitar("/perfil-financeiro/reserva", 200, {
-      metodo: "PATCH", json: { economia_futura: 500, tempo_economia: 5 },
+      token, metodo: "PATCH", json: { economia_futura: 500, tempo_economia: 5 },
     });
     assert.equal(Number(reserva.economia_futura), 500);
     assert.equal(Number(reserva.despesas_mensais), 0);
     const perfilInvalido = { renda_fixa: null, renda_variavel: 0, despesas_mensais: 100_000_000 };
-    await requisitar("/perfil-financeiro", 400, { metodo: "PUT", json: perfilInvalido });
+    await requisitar("/perfil-financeiro", 400, { token, metodo: "PUT", json: perfilInvalido });
     await requisitar("/perfil-financeiro", 200, {
-      metodo: "PUT", json: { renda_fixa: 2400.5, renda_variavel: null, despesas_mensais: 1250 },
+      token, metodo: "PUT", json: { renda_fixa: 2400.5, renda_variavel: null, despesas_mensais: 1250 },
     });
-    const { perfil } = await requisitar("/perfil-financeiro", 200);
+    const { perfil } = await requisitar("/perfil-financeiro", 200, { token });
     assert.equal(Number(perfil.renda_fixa), 2400.5);
     assert.equal(perfil.renda_variavel, null);
     assert.equal(Number(perfil.despesas_mensais), 1250);
     assert.equal(Number(perfil.economia_futura), 500);
     assert.equal(perfil.tempo_economia, 5);
+
+    await prisma.reservaFinanceira.update({
+      where: { id_Usuario: perfilConta.id },
+      data: { valor_atual: 50 },
+    });
+    await requisitar("/perfil-financeiro/reserva", 200, {
+      token, metodo: "PATCH", json: { economia_futura: null, tempo_economia: null },
+    });
+    const depois = await requisitar("/perfil-financeiro", 200, { token });
+    assert.equal(depois.perfil.economia_futura, null);
+    assert.equal(depois.perfil.tempo_economia, null);
+    const reservaNoBanco = await prisma.reservaFinanceira.findUniqueOrThrow({
+      where: { id_Usuario: perfilConta.id },
+    });
+    assert.equal(Number(reservaNoBanco.valor_atual), 50);
   });
 
   await t.test("reinicia somente os dados financeiros da conta autenticada", async (teste) => {

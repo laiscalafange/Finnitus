@@ -1,5 +1,6 @@
 
 import { prisma } from "../lib/prisma.js";
+import { HttpError } from "../utils/errors.js";
 
 type DadosPerfilFinanceiro = {
   renda_fixa: unknown;
@@ -24,7 +25,7 @@ function validarValorMonetario(
     valor < 0 ||
     valor > 99_999_999.99
   ) {
-    throw new Error(`O valor de ${campo} é inválido.`);
+    throw new HttpError(400, `O valor de ${campo} é inválido.`);
   }
 
   return valor;
@@ -52,7 +53,7 @@ function validarPrazoReserva(valor: unknown): number | null {
     valor < 1 ||
     valor > 2_147_483_647
   ) {
-    throw new Error("O prazo da reserva é inválido.");
+    throw new HttpError(400, "O prazo da reserva é inválido.");
   }
 
   return valor;
@@ -335,27 +336,28 @@ export async function atualizarReservaFinanceira(
     dados.tempo_economia
   );
 
-  const reserva = await prisma.reservaFinanceira.upsert({
-    where: {
-      id_Usuario: idUsuario,
-    },
-    create: {
-      id_Usuario: idUsuario,
-      valor_atual: 0,
+  if (economiaFutura === null && tempoEconomia === null) {
+    await prisma.reservaFinanceira.updateMany({
+      where: { id_Usuario: idUsuario },
+      data: { valor_desejado: 0, tempo_economia: null },
+    });
+  } else {
+    const configuracao = {
       valor_desejado: economiaFutura ?? 0,
       tempo_economia: tempoEconomia,
-    },
-    update: {
-      ...(economiaFutura !== null && {
-        valor_desejado: economiaFutura,
-      }),
-      ...(tempoEconomia !== null && {
-        tempo_economia: tempoEconomia,
-      }),
-    },
-  });
+    };
+    await prisma.reservaFinanceira.upsert({
+      where: { id_Usuario: idUsuario },
+      create: {
+        id_Usuario: idUsuario,
+        valor_atual: 0,
+        ...configuracao,
+      },
+      update: configuracao,
+    });
+  }
 
-  return reserva;
+  return buscarPerfilFinanceiro(idUsuario);
 }
 
 // BUSCAR DADOS FINANCEIROS
@@ -395,6 +397,11 @@ export async function buscarPerfilFinanceiro(idUsuario: number) {
     }),
   ]);
 
+  const valorDesejado = reserva ? Number(reserva.valor_desejado) : 0;
+  if (!rendaFixa && !rendaVariavel && !despesas && valorDesejado === 0 && reserva?.tempo_economia == null) {
+    return null;
+  }
+
   return {
     renda_fixa: rendaFixa
       ? Number(rendaFixa.valor)
@@ -408,9 +415,7 @@ export async function buscarPerfilFinanceiro(idUsuario: number) {
       ? Number(despesas.valor)
       : 0,
 
-    economia_futura: reserva
-      ? Number(reserva.valor_desejado)
-      : null,
+    economia_futura: valorDesejado > 0 ? valorDesejado : null,
 
     tempo_economia: reserva?.tempo_economia ?? null,
   };

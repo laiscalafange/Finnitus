@@ -26,7 +26,7 @@ import { Button } from "../../shared/components/Button";
 
 import { useAuthAction } from "../../shared/hooks/useAuthAction";
 import { useAuth } from "../../features/authContext";
-import { googleIdToken } from "../../services/google";
+import { GoogleButton } from "../../shared/components/GoogleButton";
 
 import {
   normalizeEmail,
@@ -37,13 +37,6 @@ import {
 const inputIconStyle = {
   width: 24,
   height: 24,
-  resizeMode: "contain" as const,
-};
-
-const googleIconStyle = {
-  width: 22,
-  height: 22,
-  marginRight: 8,
   resizeMode: "contain" as const,
 };
 
@@ -88,26 +81,6 @@ export default function Login() {
     });
   }
 
-  // LOGIN COM GOOGLE
-  function google() {
-    void run(async () => {
-      if (!confirmouRequisitos) {
-        throw new Error(
-          "Confirme que tem 18 anos ou mais e que leu os documentos legais."
-        );
-      }
-
-      const idToken = await googleIdToken();
-
-      if (idToken) {
-        await googleLogin(
-          idToken,
-          confirmouRequisitos
-        );
-      }
-    });
-  }
-
   return (
     <AuthForm
       layout="topo"
@@ -145,19 +118,10 @@ export default function Login() {
             disabled={busy || !confirmouRequisitos}
           />
 
-          <Button
-            titulo="Entrar com Google"
-            variante="primario"
-            onPress={google}
+          <GoogleButton
             disabled={busy || !confirmouRequisitos}
-            icone={
-              <Image
-                source={require(
-                  "../../../assets/icones/google.png"
-                )}
-                style={googleIconStyle}
-              />
-            }
+            run={run}
+            onCredential={(idToken) => googleLogin(idToken, confirmouRequisitos)}
           />
 
           <Pressable

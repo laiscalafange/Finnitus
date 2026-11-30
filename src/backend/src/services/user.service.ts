@@ -3,6 +3,15 @@ import { prisma } from "../lib/prisma.js";
 import { cloudinary } from "../config/cloudinary.js";
 import { HttpError } from "../utils/errors.js";
 
+export const etapasConfiguracaoInicial = {
+  FINANCAS: "RESERVA",
+  RESERVA: "METAS",
+  METAS: "VISAO",
+  VISAO: null,
+} as const;
+
+type EtapaConfiguracaoInicial = keyof typeof etapasConfiguracaoInicial;
+
 export const safeSelect = {
   id_Usuario: true,
   Unome: true,
@@ -11,6 +20,8 @@ export const safeSelect = {
   Udata_nasc: true,
   Udata_cadastro: true,
   UTipo: true,
+  googleId: true,
+  etapaConfiguracaoInicial: true,
 } as const;
 
 type PublicRow = {
@@ -21,6 +32,8 @@ type PublicRow = {
   Udata_nasc: Date | null;
   Udata_cadastro: Date;
   UTipo: string;
+  googleId: string | null;
+  etapaConfiguracaoInicial: EtapaConfiguracaoInicial | null;
 };
 
 export function safeUser(user: PublicRow) {
@@ -32,6 +45,8 @@ export function safeUser(user: PublicRow) {
     data_nasc: user.Udata_nasc,
     data_cadastro: user.Udata_cadastro,
     tipo: user.UTipo,
+    googleVinculado: Boolean(user.googleId),
+    etapaConfiguracaoInicial: user.etapaConfiguracaoInicial,
 
     profileComplete: Boolean(
       user.Utelefone && user.Udata_nasc,
@@ -54,6 +69,15 @@ export async function getUserById(id: number) {
   return safeUser(user);
 }
 
+export async function avancarConfiguracaoInicial(id: number, etapa: EtapaConfiguracaoInicial) {
+  await prisma.usuario.updateMany({
+    where: { id_Usuario: id, etapaConfiguracaoInicial: etapa },
+    data: { etapaConfiguracaoInicial: etapasConfiguracaoInicial[etapa] },
+  });
+
+  return getUserById(id);
+}
+
 export async function createUser(input: {
   name: string;
   email: string;
@@ -69,6 +93,7 @@ export async function createUser(input: {
         Usenha: hash,
         Udata_cadastro: new Date(),
         UTipo: "usuario",
+        etapaConfiguracaoInicial: "FINANCAS",
       },
       select: safeSelect,
     });

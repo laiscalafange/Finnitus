@@ -82,8 +82,8 @@ test("Central registra avisos de operações e prazos, respeita preferências e 
   await Promise.all([
     chamar("PUT", `/receitas/${receita.id_Receita}`, 200, { status: "RECEBIDA" }),
     chamar("PUT", `/receitas/${receita.id_Receita}`, 200, { status: "RECEBIDA" }),
-    chamar("PUT", `/despesas/${despesa.id_Despesa}`, 200, { status: "PAGA" }),
-    chamar("PUT", `/despesas/${despesa.id_Despesa}`, 200, { status: "PAGA" }),
+    chamar("PUT", `/despesas/${despesa.id_Despesa}`, 200, { status: "PAGA", data_pagamento: "2024-03-09" }),
+    chamar("PUT", `/despesas/${despesa.id_Despesa}`, 200, { status: "PAGA", data_pagamento: "2024-03-09" }),
   ]);
 
   const divida = await chamar("POST", "/dividas", 201, {
@@ -123,7 +123,7 @@ test("Central registra avisos de operações e prazos, respeita preferências e 
   await chamar("PUT", `/dividas/${divida.id_Divida}`, 200, { status: "QUITADA" });
 
   const dashboard = await chamar("GET", "/dashboard?data=2024-03-09", 200);
-  assert.equal(dashboard.saldoRealizado, 95);
+  assert.equal(dashboard.resumo.saldoRealizado, 95);
   const central = await chamar("GET", "/notificacoes?limite=100", 200);
   const avisos = central.notificacoes as { id_Notificacao: number; tipo: string; relacionadoTipo: string; mensagem: string }[];
   for (const tipo of [

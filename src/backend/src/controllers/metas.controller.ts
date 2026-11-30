@@ -15,10 +15,12 @@ import {
   reabrirMeta as reabrirMetaService,
   listarHistorico as listarHistoricoService,
   obterAnalises as obterAnalisesService,
+  listarMetasIniciais as listarMetasIniciaisService,
   registrarMetasIniciais as registrarMetasIniciaisService,
 } from "../services/metas.service.js";
 
 import { HttpError } from "../utils/errors.js";
+import { objectBody } from "../utils/validation.js";
 
 // Converte e valida o ID recebido pela rota.
 function obterId(
@@ -308,6 +310,15 @@ export async function obterAnalises(
   return res.status(200).json(analises);
 }
 
+export async function listarMetasIniciais(req: Request, res: Response) {
+  if (!req.userId) {
+    throw new HttpError(401, "Usuário não autenticado.");
+  }
+
+  const metas = await listarMetasIniciaisService(req.userId);
+  return res.status(200).json({ metas });
+}
+
 // Registra os objetivos escolhidos durante o onboarding.
 export async function registrarMetasIniciais(
   req: Request,
@@ -320,9 +331,11 @@ export async function registrarMetasIniciais(
     );
   }
 
+  const { nomes, removerIds } = objectBody(req.body);
   const metas = await registrarMetasIniciaisService(
     req.userId,
-    req.body.nomes,
+    nomes,
+    removerIds,
   );
 
   return res.status(201).json({

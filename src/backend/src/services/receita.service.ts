@@ -1,6 +1,8 @@
 import { assertOwnedCategory } from "./ownership.service.js";
 import { notificarReceitaCriada, notificarReceitaRecebida } from "./notificacoes.gatilhos.js";
 import { prisma } from "../lib/prisma.js";
+import type { TipoRecebimentoConta } from "../../generated/prisma/client.js";
+import { HttpError } from "../utils/errors.js";
 
 export async function criarReceita(dados: {
   id_Usuario: number;
@@ -38,6 +40,11 @@ export async function criarReceita(dados: {
 export async function listarReceitas(id_Usuario: number) {
   return prisma.receita.findMany({
     where: { id_Usuario },
+    include: {
+      competencias: { orderBy: { competencia: "asc" } },
+      Categoria: { select: { nome: true } },
+      CategoriaPersonalizada: { select: { nome: true } },
+    },
     orderBy: { data_recebimento: "asc" },
   });
 }
@@ -67,8 +74,13 @@ export async function atualizarReceita(
     frequencia?: "UNICA" | "SEMANAL" | "QUINZENAL" | "MENSAL" | "ANUAL";
     status?: "RECEBIDA" | "PENDENTE";
     observacao?: string | null;
+    tipo_recebimento?: TipoRecebimentoConta | null;
   }
 ) {
+  const tipoRecebimento = dados.tipo_recebimento;
+  if (tipoRecebimento != null && tipoRecebimento !== "integral" && tipoRecebimento !== "parcial" && tipoRecebimento !== "adiantamento") {
+    throw new HttpError(400, "Informe um tipo de recebimento válido.");
+  }
   return prisma.$transaction(async (tx) => {
     await assertOwnedCategory(tx, id_Usuario, dados.id_CategoriaPersonalizada, "RECEITA");
     // Usa o status imediatamente anterior à alteração, inclusive em requisições concorrentes.
@@ -93,6 +105,7 @@ export async function atualizarReceita(
         frequencia: dados.frequencia,
         status: dados.status,
         observacao: dados.observacao,
+        tipo_recebimento: tipoRecebimento,
       },
     });
     if (anterior.status === "PENDENTE" && receita.status === "RECEBIDA") {

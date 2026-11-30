@@ -25,6 +25,16 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## Login com Google
+
+- Defina `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` no aplicativo e `GOOGLE_CLIENT_ID` no backend com o mesmo ID do cliente OAuth do tipo **Aplicativo da Web**.
+- No Google Cloud, adicione a origem do aplicativo web em **Origens JavaScript autorizadas**, com protocolo e porta quando necessário. No backend, inclua a mesma origem em `CORS_ORIGINS`.
+- No Android, cadastre o nome do pacote e o SHA-1 do certificado usado para assinar cada build. O iOS precisa de `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` e `GOOGLE_IOS_URL_SCHEME` com o esquema de URL do cliente iOS. Use um build nativo para testar no celular.
+- Aplique as migrations antes de disponibilizar a API atualizada. Contas novas retomam a configuração financeira a partir da última etapa salva. Quem já usa e-mail e senha pode vincular a conta Google em **Configurações → Conta Google**.
+- Antes de publicar, teste com uma conta Google real na origem web configurada e nos builds assinados de Android e iOS. O teste de integração usa uma identidade Google simulada e verifica a API, a vinculação e a retomada da configuração.
+
+[Configuração do Google Identity Services](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
+
 ## Get a fresh project
 
 When you're ready, run:

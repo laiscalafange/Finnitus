@@ -38,7 +38,6 @@ import {
   CardEconomia,
   obterPlanejamentoHome,
   obterResumoMes,
-  obterEconomiaMes,
 } from '../../features/dashboard'
 
 import { competenciaDe, contasDoMes, rotuloStatus, diaMes } from '../../features/contas/contasData'
@@ -189,14 +188,6 @@ const [economia, setEconomia] = useState<EvolucaoEconomia | undefined>(
 
   const {
 
-    salario,
-
-    despesas,
-
-    economiaFutura,
-
-    tempoEconomia,
-
     metas,
 
     transacoes,
@@ -240,7 +231,7 @@ const [economia, setEconomia] = useState<EvolucaoEconomia | undefined>(
 
   const contas = contasDoMes(transacoes, baixas, competencia)
 
-  const resumo = obterResumoMes(contas, salario, despesas, transacoes.length > 0)
+  const resumo = obterResumoMes(contas, transacoes.length > 0)
 
 
   // Despesas fixas: só algumas, as mais relevantes primeiro (atrasadas e

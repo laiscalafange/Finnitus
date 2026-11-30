@@ -2,6 +2,8 @@ import { isAxiosError } from "axios";
 import { Platform } from "react-native";
 import { api } from "./api";
 
+export type EtapaConfiguracaoInicial = "FINANCAS" | "RESERVA" | "METAS" | "VISAO";
+
 export type User = {
   id: number;
   name: string;
@@ -11,6 +13,8 @@ export type User = {
   data_cadastro: string;
   tipo: string;
   profileComplete: boolean;
+  googleVinculado?: boolean;
+  etapaConfiguracaoInicial?: EtapaConfiguracaoInicial | null;
 };
 
 export type Session = {
@@ -93,6 +97,16 @@ export const authService = {
     );
 
     return response.data;
+  },
+
+  vincularGoogle: async (idToken: string, currentPassword: string) => {
+    const { data } = await api.post<{ user: User }>("/me/google", { idToken, currentPassword });
+    return data.user;
+  },
+
+  avancarConfiguracaoInicial: async (etapa: EtapaConfiguracaoInicial) => {
+    const { data } = await api.patch<{ user: User }>("/me/configuracao-inicial", { etapa });
+    return data.user;
   },
 
   verificarDuasEtapas: async (challengeId: string, codigo: string) => {

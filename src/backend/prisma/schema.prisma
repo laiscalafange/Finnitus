@@ -113,6 +113,13 @@ enum TamanhoTexto {
   GRANDE
 }
 
+enum EtapaConfiguracaoInicial {
+  FINANCAS
+  RESERVA
+  METAS
+  VISAO
+}
+
 model Usuario {
   id_Usuario         Int       @id @default(autoincrement())
   tokenVersion       Int       @default(0)
@@ -127,6 +134,7 @@ model Usuario {
   UTipo              String
   fotoPerfilUrl      String?
   fotoPerfilPublicId String?
+  etapaConfiguracaoInicial EtapaConfiguracaoInicial?
 
   CategoriaPersonalizada CategoriaPersonalizada[]
   Despesa                Despesa[]
@@ -227,12 +235,15 @@ model Receita {
   status           StatusReceita @default(PENDENTE)
   observacao       String?       @db.VarChar(255)
   createdAt        DateTime      @default(now())
+  competencia_fim  String?       @db.Char(7)
+  tipo_recebimento TipoRecebimentoConta?
 
   Usuario                Usuario                 @relation(fields: [id_Usuario], references: [id_Usuario])
   Categoria              Categoria?              @relation(fields: [id_Categoria], references: [id_Categoria])
   CategoriaPersonalizada CategoriaPersonalizada? @relation(fields: [id_CategoriaPersonalizada], references: [id_CategoriaPersonalizada])
 
-  Evento Evento?
+  Evento       Evento?
+  competencias CompetenciaConta[]
 
   @@index([id_Usuario])
   @@index([id_Categoria])
@@ -285,12 +296,14 @@ model Despesa {
   status          StatusDespesa   @default(PENDENTE)
   observacao      String?         @db.VarChar(255)
   createdAt       DateTime        @default(now())
+  competencia_fim String?         @db.Char(7)
 
   Usuario                Usuario                 @relation(fields: [id_Usuario], references: [id_Usuario])
   Categoria              Categoria?              @relation(fields: [id_Categoria], references: [id_Categoria])
   CategoriaPersonalizada CategoriaPersonalizada? @relation(fields: [id_CategoriaPersonalizada], references: [id_CategoriaPersonalizada])
 
-  Evento Evento?
+  Evento       Evento?
+  competencias CompetenciaConta[]
 
   @@index([id_Usuario])
   @@index([id_Categoria])
@@ -298,6 +311,36 @@ model Despesa {
   @@index([data_vencimento])
   @@index([data_pagamento])
   @@index([id_Usuario, data_vencimento])
+}
+
+enum TipoRecebimentoConta {
+  integral
+  parcial
+  adiantamento
+}
+
+model CompetenciaConta {
+  id                 Int                  @id @default(autoincrement())
+  id_Receita         Int?
+  id_Despesa         Int?
+  competencia        String               @db.Char(7)
+  nome               String?              @db.VarChar(255)
+  dia                Int?
+  valorPrevisto      Decimal?             @db.Decimal(10, 2)
+  observacao         String?              @db.VarChar(255)
+  tipoRecebimento    TipoRecebimentoConta?
+  alteradaEm         DateTime?
+  dataRealizada      DateTime?            @db.Date
+  valorRealizado     Decimal?             @db.Decimal(10, 2)
+  valorPrevistoBaixa Decimal?             @db.Decimal(10, 2)
+  registradaEm      DateTime?
+
+  receita Receita? @relation(fields: [id_Receita], references: [id_Receita], onDelete: Cascade)
+  despesa Despesa? @relation(fields: [id_Despesa], references: [id_Despesa], onDelete: Cascade)
+
+  @@unique([id_Receita, competencia])
+  @@unique([id_Despesa, competencia])
+  @@index([dataRealizada])
 }
 
 model Imprevisto {
