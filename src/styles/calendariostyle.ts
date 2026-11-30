@@ -196,56 +196,71 @@ export const styles = StyleSheet.create({
 
   // ── GAUGE ───────────────────────────────────────────────
   gastosMesCorpo: {
-  marginTop: 10,
-  flexDirection: 'row',
-  alignItems: 'center',
-  gap:12,
-},
+    marginTop: 10,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 12,
+  },
+
+  gaugeCentro: {
+    position: 'absolute',
+    top: 0,
+    right: 28,
+    bottom: 0,
+    left: 28,
+    justifyContent: 'center',
+  },
 
   gaugeLabel: {
-  fontFamily: FONTS.raleway.extrabold,
-  fontSize: 20,
-  color: Cores.roxo.claro,
-  textAlign: 'center',
-},
+    fontFamily: FONTS.raleway.extrabold,
+    fontSize: 16,
+    color: Cores.roxo.claro,
+    textAlign: 'center',
+  },
 
-gaugeSublabel: {
-  fontFamily: FONTS.quicksand.regular,
-  fontSize: 17,
-  color: Cores.texto.principal,
-  textAlign: 'center',
-},
+  gaugeSublabel: {
+    fontFamily: FONTS.quicksand.regular,
+    fontSize: 15,
+    color: Cores.texto.principal,
+    textAlign: 'center',
+  },
 
   estatsList: {
-  flex: 1,
-  gap: 8,
-  justifyContent: 'center',
-},
+    flexBasis: 260,
+    flexGrow: 1,
+    flexShrink: 1,
+    maxWidth: '100%',
+    gap: 12,
+  },
 
   estatsItem: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  width: '100%',
-  marginTop: 8,
-},
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 10,
+    rowGap: 2,
+  },
 
   estatsLabel: {
-  flex: 1,
-  fontFamily: FONTS.quicksand.regular,
-  fontSize: 17,
-  color: Cores.roxo.claro,
-  lineHeight: 16,
-},
- estatsValor: {
-  fontFamily: FONTS.raleway.extrabold,
-  fontSize: 19,
-  minWidth: 55,
-  textAlign: 'right',
-},
+    flexShrink: 1,
+    fontFamily: FONTS.quicksand.regular,
+    fontSize: 16,
+    color: Cores.roxo.claro,
+  },
+
+  estatsValor: {
+    flexShrink: 1,
+    marginLeft: 'auto',
+    fontFamily: FONTS.raleway.extrabold,
+    fontSize: 17,
+    textAlign: 'right',
+  },
 
   legenda: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
     gap: 14,
     marginTop: 10,

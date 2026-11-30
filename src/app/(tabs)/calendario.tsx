@@ -534,25 +534,12 @@ function GaugeCircular({
 
       </Svg>
 
-      <View
-        style={{
-          position: "absolute",
-          top: 0,
-          right: 0,
-          bottom: 0,
-          left: 0,
-          justifyContent: "center",
-          alignItems: "center",
-
-        }}
-
-      >
-
-        <Text style={styles.gaugeLabel}>
+      <View style={styles.gaugeCentro}>
+        <Text style={styles.gaugeLabel} maxFontSizeMultiplier={1.2}>
           {label}
         </Text>
 
-        <Text style={styles.gaugeSublabel}>
+        <Text style={styles.gaugeSublabel} maxFontSizeMultiplier={1.2}>
           {sublabel}
         </Text>
       </View>
@@ -1890,7 +1877,7 @@ const ehSuspeito =
 >
   <View style={styles.gastosMesCorpo}>
     <GaugeCircular
-      tamanho={140}
+      tamanho={160}
       label={formatarValorCalendario(
         totalDespesasMes
       )}
@@ -1914,7 +1901,7 @@ const ehSuspeito =
       {[
         {
           label:
-            "Receitas do\nmês",
+            "Receitas do mês",
 
           valor:
             formatarValorCalendario(
@@ -1927,7 +1914,7 @@ const ehSuspeito =
 
         {
           label:
-            "Despesas do\nmês",
+            "Despesas do mês",
 
           valor:
             formatarValorCalendario(
@@ -1939,7 +1926,7 @@ const ehSuspeito =
 
         {
           label:
-            "Saldo do\nmês",
+            "Saldo do mês",
 
           valor:
             formatarValorCalendario(
