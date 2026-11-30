@@ -10,7 +10,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native'
-import { VictoryAxis, VictoryBar, VictoryChart } from 'victory-native'
+import { VictoryAxis, VictoryBar, VictoryChart } from '@/shared/components/Graficos'
 import { buscarDashboardApi } from '../../services/dashboardApi'
 import { BackgroundGradient } from '../../shared/components/backgroundGradient'
 import { GRADIENTS } from '../../shared/constants/Gradientes'

@@ -1,5 +1,5 @@
 import { Text, TouchableOpacity, View, useWindowDimensions } from 'react-native'
-import { VictoryAxis, VictoryBar, VictoryChart, VictoryLine } from 'victory-native'
+import { VictoryAxis, VictoryBar, VictoryChart, VictoryLine } from '@/shared/components/Graficos'
 import { EstatisticaResumo } from '../../types'
 import { styles } from './styles'
 import { Cores } from '@/shared/constants/Cores'
