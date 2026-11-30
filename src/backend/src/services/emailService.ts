@@ -4,13 +4,23 @@ import type { Transporter } from "nodemailer";
 import { env } from "../config/env.js";
 
 let transporter: Transporter | null = null;
+const gmailComposer = nodemailer.createTransport({ streamTransport: true, buffer: true });
+
+function usaGmail() {
+  return Boolean(env.GMAIL_CLIENT_ID || env.GMAIL_CLIENT_SECRET || env.GMAIL_REFRESH_TOKEN);
+}
 
 function usaBrevo() {
   return Boolean(env.BREVO_API_KEY || env.BREVO_SENDER_EMAIL);
 }
 
 export function invalidEmailSettings() {
-  const valid = usaBrevo() ? {
+  const valid = usaGmail() ? {
+    GMAIL_CLIENT_ID: Boolean(env.GMAIL_CLIENT_ID),
+    GMAIL_CLIENT_SECRET: Boolean(env.GMAIL_CLIENT_SECRET),
+    GMAIL_REFRESH_TOKEN: Boolean(env.GMAIL_REFRESH_TOKEN),
+    EMAIL_FROM: Boolean(env.EMAIL_FROM.trim()),
+  } : usaBrevo() ? {
     BREVO_API_KEY: Boolean(env.BREVO_API_KEY),
     BREVO_SENDER_EMAIL: /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(env.BREVO_SENDER_EMAIL),
   } : {
@@ -88,9 +98,57 @@ async function sendWithBrevo(message: SendEmailParams) {
   }
 }
 
+async function sendWithGmail(message: SendEmailParams) {
+  try {
+    const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      body: new URLSearchParams({
+        client_id: env.GMAIL_CLIENT_ID,
+        client_secret: env.GMAIL_CLIENT_SECRET,
+        refresh_token: env.GMAIL_REFRESH_TOKEN,
+        grant_type: "refresh_token",
+      }),
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!tokenResponse.ok) {
+      void tokenResponse.body?.cancel().catch(() => undefined);
+      throw new Error("Autorização do Gmail indisponível.");
+    }
+
+    const { access_token } = await tokenResponse.json();
+    if (typeof access_token !== "string" || !access_token) {
+      throw new Error("Autorização do Gmail indisponível.");
+    }
+
+    const { message: mime } = await gmailComposer.sendMail({ ...message, from: env.EMAIL_FROM });
+    const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${access_token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ raw: mime.toString("base64url") }),
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+    void response.body?.cancel().catch(() => undefined);
+    if (!response.ok) {
+      throw new Error("Envio pelo Gmail indisponível.");
+    }
+  } catch {
+    throw new Error("Falha no envio de e-mail pela API do Gmail.");
+  }
+}
+
 export async function sendEmail(message: SendEmailParams): Promise<void> {
   if (invalidEmailSettings().length > 0) {
     throw new Error("Envio de e-mail não configurado.");
+  }
+
+  if (usaGmail()) {
+    await sendWithGmail(message);
+    return;
   }
 
   if (usaBrevo()) {
