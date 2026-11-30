@@ -114,6 +114,9 @@ export const env = {
   ),
 
   BREVO_API_KEY: getEnvVarOptional("BREVO_API_KEY", "").trim(),
+  GMAIL_CLIENT_ID: getEnvVarOptional("GMAIL_CLIENT_ID", "").trim(),
+  GMAIL_CLIENT_SECRET: getEnvVarOptional("GMAIL_CLIENT_SECRET", "").trim(),
+  GMAIL_REFRESH_TOKEN: getEnvVarOptional("GMAIL_REFRESH_TOKEN", "").trim(),
   BREVO_SENDER_EMAIL: getEnvVarOptional("BREVO_SENDER_EMAIL", "").trim(),
 
   CONTACT_EMAIL: getEnvVarOptional("CONTACT_EMAIL", "").trim() || "finnitus.contato@gmail.com",
