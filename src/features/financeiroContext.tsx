@@ -5,6 +5,7 @@ import {
   useContext,
   useMemo,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -31,11 +32,6 @@ import {
 import type { TipoTransacao } from './menuMais/types'
 
 import {
-  competenciaAnterior,
-  competenciaDaData,
-  competenciaSeguinte,
-  partesData,
-  versaoNoMes,
   type Baixa,
   type TipoRecebimento,
   type VigenciaConta,
@@ -43,6 +39,7 @@ import {
 
 import { perfilFinanceiroService } from "../services/perfilFinanceiro"
 import { api } from "../services/api";
+import { idDaCategoriaNaTela, resolverCategoriaLancamento } from "../services/categoriasPadraoApi";
 
 export type FinanceiroState = {
   rendaFixa?: number
@@ -51,7 +48,6 @@ export type FinanceiroState = {
   despesas?: number
   economiaFutura?: number
   tempoEconomia?: number
-  metasSelecionadas: string[]
 }
 
 // Dados da tela Metas > Criação
@@ -77,6 +73,7 @@ export type FormaPagamento =
 
 export type Transacao = {
   id: string
+  idBanco: number
   tipo: TipoTransacao
   valor: number
   categoriaId: string
@@ -95,7 +92,7 @@ export type Transacao = {
   formaPagamento?: FormaPagamento
 }
 
-export type NovaTransacao = Omit<Transacao, "id">
+export type NovaTransacao = Omit<Transacao, "id" | "idBanco">
 
 // Dados que a pessoa pode alterar numa conta
 export type EdicaoConta = {
@@ -129,7 +126,6 @@ type FinanceiroContextValue = FinanceiroState & {
   setDespesas: (valor?: number) => void
   setEconomiaFutura: (valor?: number) => void
   setTempoEconomia: (valor?: number) => void
-  setMetasSelecionadas: (metas: string[]) => void
 
   metas: Meta[]
   carregarMetas: () => Promise<void>
@@ -148,16 +144,17 @@ type FinanceiroContextValue = FinanceiroState & {
   excluirMeta: (id: string) => Promise<void>
 
   transacoes: Transacao[]
+  carregarTransacoes: () => Promise<void>
   adicionarTransacao: (dados: NovaTransacao) => Promise<Transacao>
 
   baixas: Baixa[]
-  registrarBaixa: (dados: NovaBaixa) => 'ok' | 'jaRegistrada' | 'naoEncontrada'
+  registrarBaixa: (dados: NovaBaixa) => Promise<void>
   editarTransacao: (
     id: string,
     dados: EdicaoConta,
     competencia: string,
-  ) => { aPartirDe: string } | undefined
-  excluirTransacao: (id: string, competencia: string) => void
+  ) => Promise<void>
+  excluirTransacao: (id: string, competencia: string) => Promise<void>
 
   notificacoesLidas: string[]
   marcarNotificacoesLidas: (ids: string[]) => void
@@ -166,8 +163,12 @@ type FinanceiroContextValue = FinanceiroState & {
 const FinanceiroContext =
   createContext<FinanceiroContextValue | undefined>(undefined)
 
-function novoId() {
-  return `${Date.now()}-${Math.floor(Math.random() * 1000)}`
+function rotaAvulsa(transacao: Transacao) {
+  return `/${transacao.tipo === 'entrada' ? 'receitas' : 'despesas'}/${transacao.idBanco}`
+}
+
+function rotaRecorrente(transacao: Transacao, competencia: string) {
+  return `/contas-recorrentes/${transacao.tipo === 'entrada' ? 'receita' : 'despesa'}/${transacao.idBanco}/${competencia}`
 }
 
 function dataBackendParaTela(data?: string | null) {
@@ -189,6 +190,54 @@ function dataTelaParaBackend(data?: string) {
   const [dia, mes, ano] = data.split("/")
 
   return `${ano}-${mes}-${dia}`
+}
+
+type CompetenciaApi = {
+  id: number
+  competencia: string
+  nome: string | null
+  dia: number | null
+  valorPrevisto: number | string | null
+  observacao: string | null
+  tipoRecebimento: TipoRecebimento | null
+  alteradaEm: string | null
+  dataRealizada: string | null
+  valorRealizado: number | string | null
+  valorPrevistoBaixa: number | string | null
+  registradaEm: string | null
+}
+
+function interpretarVigencias(competencias: CompetenciaApi[] = []): VigenciaConta[] {
+  return competencias.flatMap((item) => {
+    if (!item.alteradaEm || item.nome === null || item.dia === null || item.valorPrevisto === null) return []
+    return [{
+      desde: item.competencia,
+      alteradaEm: item.alteradaEm,
+      dados: {
+        nome: item.nome,
+        dia: item.dia,
+        valor: Number(item.valorPrevisto),
+        observacao: item.observacao ?? undefined,
+        tipoRecebimento: item.tipoRecebimento ?? undefined,
+      },
+    }]
+  })
+}
+
+function interpretarBaixas(transacaoId: string, competencias: CompetenciaApi[] = []): Baixa[] {
+  return competencias.flatMap((item) => {
+    const dataRealizada = dataBackendParaTela(item.dataRealizada)
+    if (!item.registradaEm || !dataRealizada || item.valorPrevistoBaixa === null || item.valorRealizado === null) return []
+    return [{
+      id: String(item.id),
+      transacaoId,
+      competencia: item.competencia,
+      dataRealizada,
+      valorPrevisto: Number(item.valorPrevistoBaixa),
+      valorRealizado: Number(item.valorRealizado),
+      registradaEm: item.registradaEm,
+    }]
+  })
 }
 
 function mesAtualBackend() {
@@ -299,75 +348,6 @@ const CATEGORIAS_PADRAO: Record<string, number> = {
   viagem: 16,
 };
 
-function normalizarCategoria(nome: string) {
-  return nome
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim()
-}
-
-function obterCategoriaBanco(
-  categoriaId: string,
-  categoriaNome: string,
-  tipo: "RECEITA" | "DESPESA"
-) {
-  if (categoriaId.startsWith("personalizada-")) {
-    const id = Number(categoriaId.replace("personalizada-", ""));
-
-    if (!Number.isInteger(id) || id <= 0) {
-      throw new Error("Categoria personalizada inválida.");
-    }
-
-    return {
-      id_Categoria: null,
-      id_CategoriaPersonalizada: id,
-    };
-  }
-
-  const nome = normalizarCategoria(categoriaNome);
-
-  const categorias: Record<string, number> = {
-    // Receitas
-    salario: 19,
-    "renda extra": 20,
-    rendimentos: 21,
-    presente: 22,
-    reembolso: 23,
-    outros: tipo === "RECEITA" ? 24 : 9,
-    vendas: 25,
-    "aluguel recebido": 26,
-    restituição: 27,
-    bonus: 28,
-
-    // Despesas
-    academia: 14,
-    alimentacao: 4,
-    contas: 7,
-    educacao: 11,
-    lazer: 6,
-    manutencao: 17,
-    mercado: 10,
-    moradia: 12,
-    pets: 15,
-    presentes: 18,
-    saude: 8,
-    transporte: 5,
-    vestuario: 13,
-    viagem: 16,
-  };
-
-  const id = categorias[nome];
-
-  if (!id) {
-    throw new Error(`Categoria "${categoriaNome}" não encontrada.`);
-  }
-
-  return {
-    id_Categoria: id,
-    id_CategoriaPersonalizada: null,
-  };
-}
 
 export function FinanceiroProvider({
   children,
@@ -376,6 +356,9 @@ export function FinanceiroProvider({
 }) {
   // Usuário autenticado
   const { user } = useAuth()
+  const usuarioAtual = useRef(user?.id)
+  usuarioAtual.current = user?.id
+  const revisaoTransacoes = useRef(0)
 
   // Dados financeiros
   const [rendaFixa, setRendaFixa] = useState<number | undefined>()
@@ -384,7 +367,6 @@ export function FinanceiroProvider({
   const [despesas, setDespesas] = useState<number | undefined>()
   const [economiaFutura, setEconomiaFutura] = useState<number | undefined>()
   const [tempoEconomia, setTempoEconomia] = useState<number | undefined>()
-  const [metasSelecionadas, setMetasSelecionadas] = useState<string[]>([])
 
   // Metas
   const [metas, setMetas] = useState<Meta[]>([])
@@ -398,6 +380,9 @@ export function FinanceiroProvider({
 
   // Recupera receitas e despesas salvas no banco
   const carregarTransacoes = useCallback(async (): Promise<void> => {
+    const solicitante = usuarioAtual.current;
+    const revisao = ++revisaoTransacoes.current;
+    if (!solicitante) return;
     const [resReceitas, resDespesas] = await Promise.all([
       api.get("/receitas"),
       api.get("/despesas"),
@@ -426,19 +411,23 @@ export function FinanceiroProvider({
 
     const receitasFormatadas: Transacao[] = receitas.map(
       (receita: any) => ({
-        id: String(receita.id_Receita ?? receita.id),
+        id: `entrada-${receita.id_Receita ?? receita.id}`,
+        idBanco: Number(receita.id_Receita ?? receita.id),
         tipo: "entrada",
         valor: Number(receita.valor),
         categoriaId: receita.id_CategoriaPersonalizada
           ? `personalizada-${receita.id_CategoriaPersonalizada}`
-          : String(receita.id_Categoria ?? ""),
-        categoriaNome: receita.categoria?.nome ?? receita.categoriaNome,
+          : idDaCategoriaNaTela("RECEITA", receita.Categoria?.nome),
+        categoriaNome: receita.CategoriaPersonalizada?.nome ?? receita.Categoria?.nome,
         data: dataBackendParaTela(
           receita.data_recebimento ?? receita.dataRecebimento,
         ) ?? "",
         descricao: receita.descricao,
         repetirMensalmente: receita.frequencia === "MENSAL",
         observacao: receita.observacao ?? undefined,
+        tipoRecebimento: receita.tipo_recebimento ?? undefined,
+        ate: receita.competencia_fim ?? undefined,
+        vigencias: interpretarVigencias(receita.competencias),
         status: receita.status,
         tipoCadastro: receita.tipo,
       }),
@@ -446,19 +435,22 @@ export function FinanceiroProvider({
 
     const despesasFormatadas: Transacao[] = despesasCarregadas.map(
       (despesa: any) => ({
-        id: String(despesa.id_Despesa ?? despesa.id),
+        id: `gasto-${despesa.id_Despesa ?? despesa.id}`,
+        idBanco: Number(despesa.id_Despesa ?? despesa.id),
         tipo: "gasto",
         valor: Number(despesa.valor),
         categoriaId: despesa.id_CategoriaPersonalizada
           ? `personalizada-${despesa.id_CategoriaPersonalizada}`
-          : String(despesa.id_Categoria ?? ""),
-        categoriaNome: despesa.categoria?.nome ?? despesa.categoriaNome,
+          : idDaCategoriaNaTela("DESPESA", despesa.Categoria?.nome),
+        categoriaNome: despesa.CategoriaPersonalizada?.nome ?? despesa.Categoria?.nome,
         data: dataBackendParaTela(
           despesa.data_vencimento ?? despesa.dataVencimento,
         ) ?? "",
         descricao: despesa.descricao,
         repetirMensalmente: despesa.frequencia === "MENSAL",
         observacao: despesa.observacao ?? undefined,
+        ate: despesa.competencia_fim ?? undefined,
+        vigencias: interpretarVigencias(despesa.competencias),
         status: despesa.status,
         tipoCadastro: despesa.tipo,
         dataPagamento: dataBackendParaTela(
@@ -468,9 +460,14 @@ export function FinanceiroProvider({
       }),
     );
 
+    if (solicitante !== usuarioAtual.current || revisao !== revisaoTransacoes.current) return;
     setTransacoes([
       ...receitasFormatadas,
       ...despesasFormatadas,
+    ]);
+    setBaixas([
+      ...receitas.flatMap((receita: any) => interpretarBaixas(`entrada-${receita.id_Receita ?? receita.id}`, receita.competencias)),
+      ...despesasCarregadas.flatMap((despesa: any) => interpretarBaixas(`gasto-${despesa.id_Despesa ?? despesa.id}`, despesa.competencias)),
     ]);
   }, []);
 
@@ -544,12 +541,13 @@ export function FinanceiroProvider({
   // Guarda a transação do Novo gasto
   const adicionarTransacao = useCallback(
     async (dados: NovaTransacao): Promise<Transacao> => {
+      const solicitante = usuarioAtual.current;
       const ehReceita = dados.tipo === "entrada";
 
-      const categoria = obterCategoriaBanco(
+      const categoria = await resolverCategoriaLancamento(
+        ehReceita ? "RECEITA" : "DESPESA",
         dados.categoriaId,
-        dados.categoriaNome ?? dados.categoriaId,
-        ehReceita ? "RECEITA" : "DESPESA"
+        dados.categoriaNome,
       );
 
       const frequencia = dados.repetirMensalmente
@@ -602,224 +600,127 @@ export function FinanceiroProvider({
         resposta.data.despesa ??
         resposta.data;
 
+      const idBanco = Number(ehReceita ? registro.id_Receita : registro.id_Despesa);
       const transacao: Transacao = {
         ...dados,
-        id: String(
-          ehReceita
-            ? registro.id_Receita
-            : registro.id_Despesa
-        ),
+        id: `${dados.tipo}-${idBanco}`,
+        idBanco,
         valor: Number(registro.valor),
       };
 
-      setTransacoes((atual) => [transacao, ...atual]);
+      if (solicitante === usuarioAtual.current) {
+        ++revisaoTransacoes.current;
+        setTransacoes((atual) => [transacao, ...atual]);
+      }
 
       return transacao;
     },
     []
   );
 
-  // Marca uma conta fixa como paga/recebida
-  const registrarBaixa = useCallback(
-    (
-      dados: NovaBaixa,
-    ): 'ok' | 'jaRegistrada' | 'naoEncontrada' => {
-      const transacao = transacoes.find(
-        (item) => item.id === dados.transacaoId,
-      )
+  const registrarBaixa = useCallback(async (dados: NovaBaixa) => {
+    const solicitante = usuarioAtual.current
+    const transacao = transacoes.find((item) => item.id === dados.transacaoId)
+    if (!transacao || !transacao.repetirMensalmente) {
+      throw new Error('Conta recorrente não encontrada.')
+    }
 
-      if (!transacao || !transacao.repetirMensalmente) {
-        return 'naoEncontrada'
-      }
-
-      if (
-        baixas.some(
-          (item) =>
-            item.transacaoId === dados.transacaoId &&
-            item.competencia === dados.competencia,
-        )
-      ) {
-        return 'jaRegistrada'
-      }
-
-      const baixa: Baixa = {
-        id: novoId(),
-        transacaoId: dados.transacaoId,
-        competencia: dados.competencia,
-        dataRealizada: dados.dataRealizada,
-        valorPrevisto: versaoNoMes(
-          transacao,
-          dados.competencia,
-        ).valor,
+    const { data } = await api.post<CompetenciaApi>(
+      `${rotaRecorrente(transacao, dados.competencia)}/baixa`,
+      {
+        dataRealizada: dataTelaParaBackend(dados.dataRealizada),
         valorRealizado: dados.valorRealizado,
-        registradaEm: new Date().toISOString(),
-      }
+      },
+    )
 
-      setBaixas((atual) => [
-        baixa,
-        ...atual,
-      ])
+    if (solicitante !== usuarioAtual.current) return
+    ++revisaoTransacoes.current
+    const [baixa] = interpretarBaixas(transacao.id, [data])
+    if (baixa) setBaixas((lista) => [
+      baixa,
+      ...lista.filter((item) => item.id !== baixa.id),
+    ])
+  }, [transacoes])
 
-      return 'ok'
-    },
-    [transacoes, baixas],
-  )
+  const editarTransacao = useCallback(async (
+    id: string,
+    dados: EdicaoConta,
+    competencia: string,
+  ) => {
+    const solicitante = usuarioAtual.current
+    const transacao = transacoes.find((item) => item.id === id)
+    if (!transacao) throw new Error('Conta não encontrada.')
+    const observacao = dados.observacao?.trim() || null
 
-  // Primeiro mês em que uma conta pode ser alterada
-  const primeiroMesLivre = useCallback(
-    (id: string, competencia: string) =>
-      baixas.some(
-        (item) =>
-          item.transacaoId === id &&
-          item.competencia === competencia,
+    if (transacao.repetirMensalmente) {
+      const { data } = await api.put<{ vigencia: CompetenciaApi }>(
+        rotaRecorrente(transacao, competencia),
+        { ...dados, observacao },
       )
-        ? competenciaSeguinte(competencia)
-        : competencia,
-    [baixas],
-  )
+      if (solicitante !== usuarioAtual.current) return
+      ++revisaoTransacoes.current
+      const [vigencia] = interpretarVigencias([data.vigencia])
+      if (vigencia) setTransacoes((lista) => lista.map((item) => item.id !== id ? item : {
+        ...item,
+        vigencias: [
+          ...(item.vigencias ?? []).filter((atual) => atual.desde !== vigencia.desde),
+          vigencia,
+        ].sort((a, b) => a.desde.localeCompare(b.desde)),
+      }))
+      return
+    }
 
-  // Edita uma transação
-  const editarTransacao = useCallback(
-    (
-      id: string,
-      dados: EdicaoConta,
-      competencia: string,
-    ) => {
-      const transacao = transacoes.find(
-        (item) => item.id === id,
+    const entrada = transacao.tipo === 'entrada'
+    await api.put(rotaAvulsa(transacao), {
+      descricao: dados.nome.trim(),
+      valor: dados.valor,
+      observacao,
+      ...(entrada ? {
+        data_recebimento: dataTelaParaBackend(dados.data),
+        tipo_recebimento: dados.tipoRecebimento,
+      } : {
+        data_vencimento: dataTelaParaBackend(dados.data),
+      }),
+    })
+
+    if (solicitante !== usuarioAtual.current) return
+    ++revisaoTransacoes.current
+    setTransacoes((lista) => lista.map((item) => item.id !== id ? item : {
+      ...item,
+      descricao: dados.nome.trim(),
+      valor: dados.valor,
+      data: dados.data ?? item.data,
+      observacao: observacao ?? undefined,
+      tipoRecebimento: dados.tipoRecebimento ?? item.tipoRecebimento,
+    }))
+  }, [transacoes])
+
+  const excluirTransacao = useCallback(async (id: string, competencia: string) => {
+    const solicitante = usuarioAtual.current
+    const transacao = transacoes.find((item) => item.id === id)
+    if (!transacao) throw new Error('Conta não encontrada.')
+
+    if (transacao.repetirMensalmente) {
+      const { data } = await api.delete<{ removida?: boolean; competenciaFim?: string }>(
+        rotaRecorrente(transacao, competencia),
       )
-
-      if (!transacao) {
-        return undefined
-      }
-
-      const observacao =
-        dados.observacao?.trim() || undefined
-
-      // Conta avulsa: edita diretamente
-      if (!transacao.repetirMensalmente) {
-        setTransacoes((lista) =>
-          lista.map((item) =>
-            item.id !== id
-              ? item
-              : {
-                  ...item,
-                  descricao: dados.nome.trim() || undefined,
-                  valor: dados.valor,
-                  data: dados.data ?? item.data,
-                  observacao,
-                  tipoRecebimento:
-                    dados.tipoRecebimento ?? item.tipoRecebimento,
-                },
-          ),
-        )
-
-        return {
-          aPartirDe: competenciaDaData(
-            dados.data ?? transacao.data,
-          ),
-        }
-      }
-
-      // Conta fixa: cria uma nova vigência
-      const desde = primeiroMesLivre(id, competencia)
-
-      const diaAtual =
-        partesData(transacao.data)?.dia ?? 1
-
-      const vigencia: VigenciaConta = {
-        desde,
-        alteradaEm: new Date().toISOString(),
-        dados: {
-          nome: dados.nome.trim(),
-          valor: dados.valor,
-          dia: dados.dia ?? diaAtual,
-          observacao,
-          tipoRecebimento: dados.tipoRecebimento,
-        },
-      }
-
-      setTransacoes((lista) =>
-        lista.map((item) =>
-          item.id !== id
-            ? item
-            : {
-                ...item,
-                vigencias: [
-                  ...(item.vigencias ?? []).filter(
-                    (vigenciaAtual) =>
-                      vigenciaAtual.desde !== desde,
-                  ),
-                  vigencia,
-                ].sort(
-                  (a, b) =>
-                    a.desde.localeCompare(b.desde),
-                ),
-              },
-        ),
-      )
-
-      return {
-        aPartirDe: desde,
-      }
-    },
-    [transacoes, primeiroMesLivre],
-  )
-
-  // Exclui uma transação
-  const excluirTransacao = useCallback(
-    (id: string, competencia: string) => {
-      const transacao = transacoes.find(
-        (item) => item.id === id,
-      )
-
-      if (!transacao) {
+      if (solicitante !== usuarioAtual.current) return
+      if (!data.removida) {
+        ++revisaoTransacoes.current
+        setTransacoes((lista) => lista.map((item) =>
+          item.id !== id ? item : { ...item, ate: data.competenciaFim },
+        ))
         return
       }
+    } else {
+      await api.delete(rotaAvulsa(transacao))
+      if (solicitante !== usuarioAtual.current) return
+    }
 
-      const removerTudo = () => {
-        setTransacoes((lista) =>
-          lista.filter((item) => item.id !== id),
-        )
-
-        setBaixas((lista) =>
-          lista.filter((item) => item.transacaoId !== id),
-        )
-      }
-
-      if (!transacao.repetirMensalmente) {
-        removerTudo()
-        return
-      }
-
-      // Conta fixa: encerra no mês anterior ao informado
-      const ultimoMes = competenciaAnterior(
-        primeiroMesLivre(id, competencia),
-      )
-
-      if (
-        ultimoMes < competenciaDaData(transacao.data)
-      ) {
-        removerTudo()
-        return
-      }
-
-      setTransacoes((lista) =>
-        lista.map((item) =>
-          item.id !== id
-            ? item
-            : {
-                ...item,
-                ate:
-                  item.ate && item.ate < ultimoMes
-                    ? item.ate
-                    : ultimoMes,
-              },
-        ),
-      )
-    },
-    [transacoes, primeiroMesLivre],
-  )
+    ++revisaoTransacoes.current
+    setTransacoes((lista) => lista.filter((item) => item.id !== id))
+    setBaixas((lista) => lista.filter((item) => item.transacaoId !== id))
+  }, [transacoes])
 
   // Marca notificações como lidas
   const marcarNotificacoesLidas = useCallback(
@@ -854,8 +755,9 @@ export function FinanceiroProvider({
 
   // Carrega receitas e despesas quando o usuário estiver autenticado
   useEffect(() => {
+    setTransacoes([])
+    setBaixas([])
     if (!user?.id) {
-      setTransacoes([])
       return
     }
 
@@ -1076,7 +978,6 @@ export function FinanceiroProvider({
       despesas,
       economiaFutura,
       tempoEconomia,
-      metasSelecionadas,
 
       setRendaFixa,
       setRendaVariavel,
@@ -1084,7 +985,6 @@ export function FinanceiroProvider({
       setDespesas,
       setEconomiaFutura,
       setTempoEconomia,
-      setMetasSelecionadas,
 
       metas,
       carregarMetas,
@@ -1096,6 +996,7 @@ export function FinanceiroProvider({
       excluirMeta,
 
       transacoes,
+      carregarTransacoes,
       adicionarTransacao,
 
       baixas,
@@ -1113,7 +1014,6 @@ export function FinanceiroProvider({
       despesas,
       economiaFutura,
       tempoEconomia,
-      metasSelecionadas,
       metas,
       carregarMetas,
       criarMeta,
@@ -1123,6 +1023,7 @@ export function FinanceiroProvider({
       editarMeta,
       excluirMeta,
       transacoes,
+      carregarTransacoes,
       adicionarTransacao,
       baixas,
       registrarBaixa,

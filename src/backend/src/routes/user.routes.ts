@@ -3,6 +3,7 @@ import { Router } from "express";
 import { enviarContato } from "../controllers/contato.controller.js";
 import {
   getMe,
+  avancarConfiguracao,
   updateMe,
   changePassword,
   deleteMe,
@@ -56,6 +57,8 @@ router.patch(
   authMiddleware,
   updateMe,
 );
+
+router.patch("/me/configuracao-inicial", authMiddleware, avancarConfiguracao);
 
 router.post("/me/contato", authMiddleware, contatoLimiter, enviarContato);
 

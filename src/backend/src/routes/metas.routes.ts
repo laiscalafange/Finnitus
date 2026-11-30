@@ -12,6 +12,7 @@ import {
   reabrirMeta,
   listarHistorico,
   obterAnalises,
+  listarMetasIniciais,
   registrarMetasIniciais,
 } from "../controllers/metas.controller.js";
 
@@ -27,6 +28,7 @@ router.post("/", criarMeta);
 router.get("/", listarMetas);
 
 // Registra os objetivos selecionados no onboarding.
+router.get("/iniciais", listarMetasIniciais);
 router.post("/iniciais", registrarMetasIniciais);
 
 // Análises e histórico.

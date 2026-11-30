@@ -692,40 +692,40 @@ export default function MetasDetalhes() {
 
           {emAndamento ? (
             <>
-              {/* Depositar e Retirar lado a lado */}
-              <View style={styles.linhaBotoes}>
-                <View style={styles.colunaBotao}>
-                  <Pressable
-                    onPress={() => setModal("depositar")}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [
-                      styles.botaoPrincipal,
-                      pressed && styles.botaoPressionado,
-                    ]}
-                  >
-                    <Text style={styles.textoBotaoPrincipal}>
-                      Depositar
-                    </Text>
-                  </Pressable>
-                </View>
+              {meta.configurada ? (
+                <View style={styles.linhaBotoes}>
+                  <View style={styles.colunaBotao}>
+                    <Pressable
+                      onPress={() => setModal("depositar")}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        styles.botaoPrincipal,
+                        pressed && styles.botaoPressionado,
+                      ]}
+                    >
+                      <Text style={styles.textoBotaoPrincipal}>
+                        Depositar
+                      </Text>
+                    </Pressable>
+                  </View>
 
-                <View style={styles.colunaBotao}>
-                  <Pressable
-                    onPress={() => setModal("retirar")}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [
-                      styles.botaoSecundario,
-                      pressed && styles.botaoPressionado,
-                    ]}
-                  >
-                    <Text style={styles.textoBotaoSecundario}>
-                      Retirar
-                    </Text>
-                  </Pressable>
+                  <View style={styles.colunaBotao}>
+                    <Pressable
+                      onPress={() => setModal("retirar")}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        styles.botaoSecundario,
+                        pressed && styles.botaoPressionado,
+                      ]}
+                    >
+                      <Text style={styles.textoBotaoSecundario}>
+                        Retirar
+                      </Text>
+                    </Pressable>
+                  </View>
                 </View>
-              </View>
+              ) : null}
 
-              {/* Editar meta: botão grande abaixo */}
               <Pressable
                 onPress={() => setEditando(true)}
                 accessibilityRole="button"
@@ -736,7 +736,7 @@ export default function MetasDetalhes() {
                 ]}
               >
                 <Text style={styles.textoBotaoSecundario}>
-                  Editar meta
+                  {meta.configurada ? "Editar meta" : "Configurar meta"}
                 </Text>
               </Pressable>
             </>

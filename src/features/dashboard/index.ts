@@ -20,5 +20,4 @@ export {
   obterPlanoBResumo,
   obterPlanejamentoHome,
   obterResumoMes,
-  obterEconomiaMes,
 } from './homeSelectors'

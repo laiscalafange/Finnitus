@@ -207,6 +207,16 @@ export function ocorreNoMes(transacao: Transacao, competencia: Competencia): boo
   return inicio <= competencia && (!transacao.ate || competencia <= transacao.ate)
 }
 
+export function primeiraCompetenciaEditavel(transacao: Transacao, baixas: Baixa[], competencia: Competencia): Competencia {
+  const inicialmenteRealizada = transacao.status === (transacao.tipo === 'gasto' ? 'PAGA' : 'RECEBIDA')
+  const inicial = inicialmenteRealizada ? competenciaDaData(transacao.data) : ''
+  const ultimaBaixa = baixas.reduce((ultima, baixa) =>
+    baixa.transacaoId === transacao.id && baixa.competencia > ultima ? baixa.competencia : ultima,
+    inicial,
+  )
+  return ultimaBaixa >= competencia ? competenciaSeguinte(ultimaBaixa) : competencia
+}
+
 // Até quantos dias antes do vencimento a conta vira "Pendente"
 export const DIAS_LEMBRETE = 7
 
@@ -237,15 +247,19 @@ export function contaDoMes(
   let valorRealizado: number | undefined
   let dataRealizada: string | undefined
 
-  if (!transacao.repetirMensalmente) {
-    // Gasto/entrada avulsa: já aconteceu quando foi registrada
-    status = transacao.tipo === 'gasto' ? 'paga' : 'recebida'
-    valorRealizado = transacao.valor
-    dataRealizada = transacao.data
-  } else if (baixa) {
+  const realizadoNoCadastro = competencia === competenciaDaData(transacao.data) && (
+    transacao.status === (transacao.tipo === 'gasto' ? 'PAGA' : 'RECEBIDA') ||
+    (!transacao.status && !transacao.repetirMensalmente)
+  )
+
+  if (baixa) {
     status = transacao.tipo === 'gasto' ? 'paga' : 'recebida'
     valorRealizado = baixa.valorRealizado
     dataRealizada = baixa.dataRealizada
+  } else if (realizadoNoCadastro) {
+    status = transacao.tipo === 'gasto' ? 'paga' : 'recebida'
+    valorRealizado = transacao.valor
+    dataRealizada = transacao.dataPagamento ?? transacao.data
   } else if (diasParaVencer < 0) {
     status = 'atrasada'
   } else if (diasParaVencer <= DIAS_LEMBRETE) {
@@ -262,7 +276,7 @@ export function contaDoMes(
     nome: versao.nome,
     categoriaId: transacao.categoriaId,
     icone: CATEGORIAS_POR_ID[transacao.categoriaId]?.icone ?? Package,
-    valorPrevisto: versao.valor,
+    valorPrevisto: baixa?.valorPrevisto ?? versao.valor,
     valorRealizado,
     dataVencimento,
     dataRealizada,

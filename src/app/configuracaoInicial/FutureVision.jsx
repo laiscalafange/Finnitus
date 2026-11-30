@@ -5,9 +5,20 @@ import { styles } from "../../styles/FutureVisionStyles";
 import { Benefit } from "../../shared/components/Benefit/Benefit";
 import { BackgroundGradient } from "../../shared/components/backgroundGradient";
 import { ProgressDots } from "../../shared/components/ProgressDots/ProgressDots";
+import { useAuth } from "../../features/authContext";
+import { useAuthAction } from "../../shared/hooks/useAuthAction";
 
 export default function FutureVision() {
   const roteador = useRouter();
+  const { avancarConfiguracaoInicial } = useAuth();
+  const { busy, error, run } = useAuthAction();
+
+  function concluir() {
+    void run(async () => {
+      await avancarConfiguracaoInicial("VISAO");
+      roteador.dismissTo("/");
+    });
+  }
 
   return (
     <View style={{ flex: 1 }}>
@@ -51,10 +62,10 @@ export default function FutureVision() {
           </View>
         </ScrollView>
 
-        <Button
-          titulo="Começar jornada"
-          onPress={() => roteador.push("../paginaInicial")} // seria a home
-        />
+        {error ? (
+          <Text accessibilityRole="alert" style={styles.subtitulo}>{error}</Text>
+        ) : null}
+        <Button titulo={busy ? "Salvando…" : "Começar jornada"} onPress={concluir} disabled={busy} />
       </View>
     </View>
   );

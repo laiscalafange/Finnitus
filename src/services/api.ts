@@ -96,6 +96,16 @@ export function errorMessage(error: unknown): string {
       return "Muitas tentativas. Aguarde e tente novamente.";
     }
 
+    const status = error.response?.status;
+    const detail = error.response?.data?.error ?? error.response?.data?.mensagem;
+    if (
+      (error.config?.url === "/auth/google" || error.config?.url === "/me/google") &&
+      (status === 400 || status === 409 || status === 503) &&
+      typeof detail === "string" && detail.length <= 200
+    ) {
+      return detail;
+    }
+
     if (error.response?.status === 401) {
       if (error.config?.url?.includes('/auth/login')) return "E-mail ou senha incorretos.";
       if (error.config?.url?.includes('/auth/google')) return "Não foi possível autenticar com Google.";
@@ -105,7 +115,6 @@ export function errorMessage(error: unknown): string {
     if (error.response?.status === 404) return "Registro não encontrado ou indisponível.";
     if ((error.response?.status ?? 0) >= 500) return "Não foi possível concluir. Tente novamente mais tarde.";
     // Erros de validação (4xx) podem ser mostrados quando são curtos e objetivos.
-    const detail = error.response?.data?.error ?? error.response?.data?.mensagem;
     if (error.response?.status === 400 && typeof detail === "string" && detail.length <= 140) {
       return detail;
     }

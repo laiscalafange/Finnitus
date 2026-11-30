@@ -8,6 +8,11 @@ import {
   marcarEventoNaoFinanceiro,
 } from "../services/calendarioConfirmacao.service.js";
 
+function origemValida(id: unknown): id is string {
+  // Cópias antigas do aplicativo web ainda exibem essas amostras.
+  return typeof id === "string" && id.trim().length > 0 && !/^web-evento-[123]$/.test(id);
+}
+
 /*
  * =====================================================
  * CONFIRMAR MOVIMENTAÇÃO
@@ -39,7 +44,6 @@ export async function confirmarEvento(
     } = req.body;
 
     if (
-      !idEventoExterno ||
       !tituloEvento ||
       !dataInicio ||
       !tipoMovimentacao ||
@@ -50,6 +54,10 @@ export async function confirmarEvento(
         error:
           "Dados obrigatórios não informados.",
       });
+    }
+
+    if (!origemValida(idEventoExterno)) {
+      return res.status(400).json({ error: "Evento do dispositivo inválido ou de demonstração." });
     }
 
     if (
@@ -155,7 +163,7 @@ export async function marcarNaoFinanceiro(
     } = req.body;
 
     if (
-      !idEventoExterno ||
+      !origemValida(idEventoExterno) ||
       !tituloEvento ||
       !dataInicio
     ) {

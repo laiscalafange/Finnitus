@@ -15,6 +15,7 @@ import { styles as form } from "@/features/menuMais/styles/formulario";
 import { useVoltar } from "@/features/menuMais/useVoltar";
 import { useMoedaVisivel } from "@/features/configuracoesContext";
 import { useFinanceiro } from "@/features/financeiroContext";
+import { errorMessage } from "@/services/api";
 import {
   competenciaAtual,
   competenciaAnterior,
@@ -24,6 +25,7 @@ import {
   diferencaDaConta,
   estaAberta,
   mesPorExtenso,
+  primeiraCompetenciaEditavel,
   nomeCompetencia,
   rotuloData,
   versaoNoMes,
@@ -66,6 +68,8 @@ export default function DetalhesConta() {
 
   const [aba, setAba] = useState<Aba>("info");
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
+  const [salvandoExclusao, setSalvandoExclusao] = useState(false);
+  const [erroExclusao, setErroExclusao] = useState("");
   const [confirmandoBaixa, setConfirmandoBaixa] = useState(false);
 
   const transacao = transacoes.find((item) => item.id === id);
@@ -116,10 +120,29 @@ export default function DetalhesConta() {
     });
   }
 
-  function excluir() {
-    excluirTransacao(transacao!.id, competencia);
+  const inicioExclusao = conta.recorrente
+    ? primeiraCompetenciaEditavel(transacao, baixas, competencia)
+    : competencia;
+
+  function fecharExclusao() {
+    if (salvandoExclusao) return;
+    setErroExclusao("");
     setConfirmandoExclusao(false);
-    voltar();
+  }
+
+  async function excluir() {
+    if (salvandoExclusao) return;
+    setErroExclusao("");
+    setSalvandoExclusao(true);
+    try {
+      await excluirTransacao(transacao!.id, competencia);
+      setConfirmandoExclusao(false);
+      voltar();
+    } catch (falha) {
+      setErroExclusao(errorMessage(falha));
+    } finally {
+      setSalvandoExclusao(false);
+    }
   }
 
   return (
@@ -272,7 +295,7 @@ export default function DetalhesConta() {
       />
 
       {/* Confirmação de exclusão */}
-      <ModalCartao visible={confirmandoExclusao} aoFechar={() => setConfirmandoExclusao(false)}>
+      <ModalCartao visible={confirmandoExclusao} aoFechar={fecharExclusao}>
         <View style={modal.centralizado}>
           <View style={modal.iconeTopo}>
             <Trash2 size={44} color={Cores.roxo.claro} />
@@ -282,12 +305,13 @@ export default function DetalhesConta() {
           </Text>
           <Text style={modal.texto}>
             {conta.recorrente
-              ? `A conta deixa de existir a partir de ${mesPorExtenso(competencia)} e não aparece nos meses seguintes. Os meses e ${entrada ? "recebimentos" : "pagamentos"} anteriores continuam no histórico.`
+              ? `A conta deixa de existir a partir de ${mesPorExtenso(inicioExclusao)}. Os meses e ${entrada ? "recebimentos" : "pagamentos"} anteriores continuam no histórico.`
               : "Esse registro será removido definitivamente."}
           </Text>
+          {erroExclusao ? <Text style={form.erro} accessibilityRole="alert">{erroExclusao}</Text> : null}
           <View style={modal.botoes}>
-            <Button titulo="Excluir" variante="perigo" onPress={excluir} />
-            <Button titulo="Cancelar" variante="botaotexto" onPress={() => setConfirmandoExclusao(false)} />
+            <Button titulo={salvandoExclusao ? "Excluindo…" : "Excluir"} disabled={salvandoExclusao} variante="perigo" onPress={excluir} />
+            <Button titulo="Cancelar" disabled={salvandoExclusao} variante="botaotexto" onPress={fecharExclusao} />
           </View>
         </View>
       </ModalCartao>

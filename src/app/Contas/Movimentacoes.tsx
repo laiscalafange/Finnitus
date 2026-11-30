@@ -15,6 +15,7 @@ import { styles as form } from "@/features/menuMais/styles/formulario";
 import { styles as modal } from "@/features/menuMais/components/ModalReserva/styles";
 import { useMoedaVisivel } from "@/features/configuracoesContext";
 import { useFinanceiro } from "@/features/financeiroContext";
+import { errorMessage } from "@/services/api";
 import { obterResumoMes } from "@/features/dashboard/homeSelectors";
 import {
   competenciaAtual,
@@ -23,6 +24,7 @@ import {
   diasAte,
   estaAberta,
   mesPorExtenso,
+  primeiraCompetenciaEditavel,
   rotuloData,
   type Competencia,
   type ContaDoMes,
@@ -77,6 +79,8 @@ export default function Movimentacoes() {
   // Registro aberto no modal e se o modal está na etapa de excluir
   const [selecionada, setSelecionada] = useState<ContaDoMes | null>(null);
   const [excluindo, setExcluindo] = useState(false);
+  const [salvandoExclusao, setSalvandoExclusao] = useState(false);
+  const [erroExclusao, setErroExclusao] = useState("");
   // Etapa "Confirmar pagamento/recebimento" dentro do mesmo modal
   const [confirmando, setConfirmando] = useState(false);
 
@@ -85,7 +89,7 @@ export default function Movimentacoes() {
     [transacoes, baixas, competencia],
   );
 
-  const resumo = obterResumoMes(todas, salario, despesas, transacoes.length > 0);
+  const resumo = obterResumoMes(todas, transacoes.length > 0);
 
   // Mais recentes primeiro, agrupadas por dia
   const grupos = useMemo(() => {
@@ -103,6 +107,7 @@ export default function Movimentacoes() {
     setSelecionada(null);
     setExcluindo(false);
     setConfirmando(false);
+    setErroExclusao("");
   }
 
   // Fecha o modal e abre outra tela (nunca dois modais ao mesmo tempo)
@@ -111,9 +116,18 @@ export default function Movimentacoes() {
     router.push({ pathname, params: { id: conta.transacaoId, competencia: conta.competencia } } as never);
   }
 
-  function excluir(conta: ContaDoMes) {
-    excluirTransacao(conta.transacaoId, conta.competencia);
-    fechar();
+  async function excluir(conta: ContaDoMes) {
+    if (salvandoExclusao) return;
+    setErroExclusao("");
+    setSalvandoExclusao(true);
+    try {
+      await excluirTransacao(conta.transacaoId, conta.competencia);
+      fechar();
+    } catch (falha) {
+      setErroExclusao(errorMessage(falha));
+    } finally {
+      setSalvandoExclusao(false);
+    }
   }
 
   function renderModal(conta: ContaDoMes) {
@@ -126,6 +140,10 @@ export default function Movimentacoes() {
     }
 
     if (excluindo) {
+      const transacao = transacoes.find((item) => item.id === conta.transacaoId);
+      const inicioExclusao = transacao && conta.recorrente
+        ? primeiraCompetenciaEditavel(transacao, baixas, conta.competencia)
+        : conta.competencia;
       return (
         <View style={modal.centralizado}>
           <View style={modal.iconeTopo}>
@@ -136,12 +154,13 @@ export default function Movimentacoes() {
           </Text>
           <Text style={modal.texto}>
             {conta.recorrente
-              ? `A conta deixa de existir a partir de ${mesPorExtenso(conta.competencia)} e não aparece nos meses seguintes. Os meses e ${entrada ? "recebimentos" : "pagamentos"} anteriores continuam no histórico.`
+              ? `A conta deixa de existir a partir de ${mesPorExtenso(inicioExclusao)}. Os meses e ${entrada ? "recebimentos" : "pagamentos"} anteriores continuam no histórico.`
               : "Esse registro será removido definitivamente."}
           </Text>
+          {erroExclusao ? <Text style={form.erro} accessibilityRole="alert">{erroExclusao}</Text> : null}
           <View style={modal.botoes}>
-            <Button titulo="Excluir" variante="perigo" onPress={() => excluir(conta)} />
-            <Button titulo="Voltar" variante="botaotexto" onPress={() => setExcluindo(false)} />
+            <Button titulo={salvandoExclusao ? "Excluindo…" : "Excluir"} disabled={salvandoExclusao} variante="perigo" onPress={() => void excluir(conta)} />
+            <Button titulo="Voltar" disabled={salvandoExclusao} variante="botaotexto" onPress={() => { setErroExclusao(""); setExcluindo(false); }} />
           </View>
         </View>
       );

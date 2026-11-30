@@ -13,6 +13,7 @@ import axios from "axios";
 import {
   authService,
   type Desafio2FA,
+  type EtapaConfiguracaoInicial,
   type ResultadoLogin,
   type Session,
   type User,
@@ -53,6 +54,7 @@ type Auth = {
   senhaRedefinida: boolean;
   confirmarAlteracao2FA: (ativar: boolean, challengeId: string, codigo: string) => Promise<boolean>;
   updateUser: (user: User) => void;
+  avancarConfiguracaoInicial: (etapa: EtapaConfiguracaoInicial) => Promise<void>;
 
   recoveryEmail: string;
   resetToken: string | null;
@@ -267,6 +269,16 @@ export function AuthProvider({
     await processarLogin(resultado, current);
   }
 
+  async function avancarConfiguracaoInicial(etapa: EtapaConfiguracaoInicial) {
+    if (!user?.etapaConfiguracaoInicial) return;
+
+    const current = revision.current;
+    const atualizado = await authService.avancarConfiguracaoInicial(etapa);
+    if (current === revision.current) {
+      setUser((anterior) => anterior?.id === atualizado.id ? atualizado : anterior);
+    }
+  }
+
   async function logout() {
     let failed = false;
 
@@ -295,6 +307,7 @@ export function AuthProvider({
         retry,
         login,
         googleLogin,
+        avancarConfiguracaoInicial,
         logout,
         clearSession,
         senhaRedefinida,

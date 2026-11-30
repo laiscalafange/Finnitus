@@ -27,6 +27,7 @@ import {
 } from "../../features/menuMais/utils";
 
 import { perfilFinanceiroService } from "../../services/perfilFinanceiro";
+import { useAuth } from "../../features/authContext";
 
 // Limita o aumento de fonte do sistema.
 const LIMITE_FONTE = 1.1;
@@ -75,6 +76,7 @@ function dataEmMeses(meses?: number): string {
 
 export default function DadosFinanceiros() {
   const roteador = useRouter();
+  const { avancarConfiguracaoInicial } = useAuth();
 
   const {
     economiaFutura: economiaSalva,
@@ -156,6 +158,7 @@ export default function DadosFinanceiros() {
         economia_futura: valorEconomia,
         tempo_economia: prazoEmMeses,
       });
+      await avancarConfiguracaoInicial("RESERVA");
 
       // Atualiza o contexto financeiro.
       setEconomiaFutura(valorEconomia ?? undefined);
@@ -176,10 +179,18 @@ export default function DadosFinanceiros() {
   }
 
   // Segue sem alterar os dados já salvos.
-  function deixarParaDepois() {
+  async function deixarParaDepois() {
     if (salvando) return;
 
-    roteador.push("/configuracaoInicial/FutureGoals");
+    setSalvando(true);
+    try {
+      await avancarConfiguracaoInicial("RESERVA");
+      roteador.push("/configuracaoInicial/FutureGoals");
+    } catch {
+      setErroEconomia("Não foi possível salvar a etapa. Tente novamente.");
+    } finally {
+      setSalvando(false);
+    }
   }
 
   return (

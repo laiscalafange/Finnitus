@@ -43,6 +43,11 @@ export async function criarDespesa(dados: {
 export async function listarDespesas(id_Usuario: number) {
   return prisma.despesa.findMany({
     where: { id_Usuario },
+    include: {
+      competencias: { orderBy: { competencia: "asc" } },
+      Categoria: { select: { nome: true } },
+      CategoriaPersonalizada: { select: { nome: true } },
+    },
     orderBy: { data_vencimento: "asc" },
   });
 }

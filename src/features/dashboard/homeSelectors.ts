@@ -4,9 +4,8 @@ import {
   PLANOB_MOCK,
 } from '../../shared/components/Mocks'
 import { percentualMeta, type Meta } from '../metasData'
-import { valorEfetivo, type Competencia, type ContaDoMes } from '../contas/contasData'
+import { valorEfetivo, type ContaDoMes } from '../contas/contasData'
 import type {
-  EconomiaResumo,
   EstatisticaResumo,
   EventoResumo,
   PlanoBResumo,
@@ -76,55 +75,20 @@ export function obterPlanejamentoHome(meta?: Meta): PlanejamentoResumo | undefin
 // Funções de mês (receitas, despesas e economia)
 // ─────────────────────────────────────────────────────────────
 
-// Receitas, despesas e saldo do mês. Salário e despesas da configuração
-// inicial valem todo mês; as contas (fixas e avulsas) entram no mês delas. Conta
-// já paga/recebida entra pelo valor realizado; as demais, pelo previsto.
+// As contas já incluem a renda e as despesas registradas na configuração inicial.
 export function obterResumoMes(
   contas: ContaDoMes[],
-  salario: number | undefined,
-  despesasBase: number | undefined,
   temTransacoes: boolean,
 ): ResumoMes {
-  if (salario === undefined && despesasBase === undefined && !temTransacoes) return {}
+  if (!temTransacoes) return {}
 
   const total = (tipo: ContaDoMes['tipo']) =>
     contas
       .filter((conta) => conta.tipo === tipo)
       .reduce((soma, conta) => soma + valorEfetivo(conta), 0)
 
-  const receitas = (salario ?? 0) + total('entrada')
-  const despesas = (despesasBase ?? 0) + total('gasto')
+  const receitas = total('entrada')
+  const despesas = total('gasto')
 
   return { receitas, despesas, saldo: receitas - despesas }
-}
-
-// Quanto foi guardado nas metas no mês (depósitos - retiradas) e quanto isso
-// representa das receitas do mês
-export function obterEconomiaMes(
-  metas: Meta[],
-  receitas: number | undefined,
-  competencia: Competencia,
-  economiaFutura?: number,
-  tempoEconomia?: number,
-): EconomiaResumo {
-  // Soma em centavos pra não errar por arredondamento
-  let centavos = 0
-  for (const meta of metas) {
-    for (const movimentacao of meta.movimentacoes) {
-      if (!movimentacao.data.startsWith(competencia)) continue
-      const valor = Math.round(movimentacao.valor * 100)
-      centavos += movimentacao.tipo === 'deposito' ? valor : -valor
-    }
-  }
-
-  const economizado = Math.max(0, centavos / 100)
-
-  return {
-    economizado,
-    percentual: receitas && receitas > 0 ? Math.min(100, (economizado / receitas) * 100) : 0,
-    metaMensal:
-      economiaFutura !== undefined && tempoEconomia !== undefined && tempoEconomia > 0
-        ? economiaFutura / tempoEconomia
-        : undefined,
-  }
 }

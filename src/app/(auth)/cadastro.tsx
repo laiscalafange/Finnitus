@@ -92,9 +92,6 @@ export default function Cadastro() {
         maiorDeIdade && leuTermos
       );
 
-      router.replace(
-        "/configuracaoInicial/FinancialData"
-      );
     });
   }
 

@@ -2,6 +2,8 @@ import type { Request, Response } from "express";
 
 import {
   getUserById,
+  avancarConfiguracaoInicial,
+  etapasConfiguracaoInicial,
   updateUser,
   changeUserPassword,
   deleteUser,
@@ -29,6 +31,18 @@ function userId(req: Request) {
 export async function getMe(req: Request, res: Response) {
   res.json({
     user: await getUserById(userId(req)),
+  });
+}
+
+export async function avancarConfiguracao(req: Request, res: Response) {
+  const etapa = objectBody(req.body).etapa;
+
+  if (typeof etapa !== "string" || !Object.hasOwn(etapasConfiguracaoInicial, etapa)) {
+    throw new HttpError(400, "Informe uma etapa válida da configuração inicial.");
+  }
+
+  res.json({
+    user: await avancarConfiguracaoInicial(userId(req), etapa as keyof typeof etapasConfiguracaoInicial),
   });
 }
 

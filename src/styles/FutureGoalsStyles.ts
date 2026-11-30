@@ -52,6 +52,10 @@ lista: {
   minHeight: 0,
 },
 
+campoPersonalizado: {
+  marginTop: 12,
+  marginBottom: 12,
+},
 botao: {
   marginTop: 20,
   marginBottom: 10,

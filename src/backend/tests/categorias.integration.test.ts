@@ -89,6 +89,38 @@ test("API salva categorias por conta e mantém vínculos com lançamentos", {
 
   const contaA = await novaConta();
   const contaB = await novaConta();
+  const padrao = await conferir(await requisitar("GET", "/categorias", contaA), 200);
+  assert.ok(padrao.some((item: { nome: string; tipo: string }) =>
+    item.nome === "Restituição" && item.tipo === "RECEITA",
+  ));
+  const alimentacao = padrao.find((item: { nome: string; tipo: string }) =>
+    item.nome === "Alimentação" && item.tipo === "DESPESA",
+  );
+  assert.ok(alimentacao);
+  const contaPadrao = await conferir(await requisitar("POST", "/despesas", contaA, {
+    id_Categoria: alimentacao.id_Categoria,
+    descricao: "Almoço",
+    valor: 10,
+    data_vencimento: "2026-01-20",
+    tipo: "VARIAVEL",
+    frequencia: "UNICA",
+    status: "PENDENTE",
+  }), 201);
+  const despesasPadrao = await conferir(await requisitar("GET", "/despesas", contaA), 200);
+  assert.equal(despesasPadrao.find((item: { id_Despesa: number }) =>
+    item.id_Despesa === contaPadrao.id_Despesa,
+  ).Categoria.nome, "Alimentação");
+  await conferir(await requisitar("POST", "/calendario/confirmar-evento", contaA, {
+    idEventoExterno: "web-evento-2",
+    tituloEvento: "Pagar academia - R$ 100",
+    dataInicio: "2026-10-18T18:00:00",
+    tipoMovimentacao: "DESPESA",
+    descricao: "Amostra do calendário web",
+    valor: 100,
+    data: "2026-10-18",
+  }), 400);
+  assert.equal(await prisma.despesa.count({ where: { id_Usuario: ids[0] } }), 1);
+
   const criacao = await requisitar("POST", rota, contaA, { nome: "  Educação  ", tipo: "DESPESA" });
   assert.equal(criacao.headers.get("access-control-allow-origin"), origem);
   const categoria = await conferir(criacao, 201);

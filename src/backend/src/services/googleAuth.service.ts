@@ -5,6 +5,7 @@ import { HttpError } from "../utils/errors.js";
 
 import {
   verifyGoogleIdentity,
+  type GoogleIdentity,
 } from "./googleIdentity.service.js";
 
 import {
@@ -84,6 +85,7 @@ export async function loginWithGoogle(
         Udata_nasc: null,
         Udata_cadastro: new Date(),
         UTipo: "usuario",
+        etapaConfiguracaoInicial: "FINANCAS",
       },
     });
 
@@ -105,7 +107,16 @@ export async function linkGoogleAccount(
   idToken: string,
   currentPassword: string,
 ) {
-  const identity = await verifyGoogleIdentity(idToken);
+  let identity: GoogleIdentity;
+  try {
+    identity = await verifyGoogleIdentity(idToken);
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 401) {
+      // Um problema com a credencial Google não invalida a sessão Finnitus.
+      throw new HttpError(400, error.message);
+    }
+    throw error;
+  }
 
   const user = await prisma.usuario.findUnique({
     where: {

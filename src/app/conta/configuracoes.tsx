@@ -14,6 +14,7 @@ import {
   Bell,
   Palette,
   ChevronRight,
+  Link2,
 } from "lucide-react-native";
 
 import { HeaderInterno } from "../../shared/components/Header";
@@ -41,6 +42,12 @@ const ITENS = [
     label: "Aparência",
     icon: Palette,
     rota: "/conta/aparencia",
+  },
+  {
+    id: "google",
+    label: "Conta Google",
+    icon: Link2,
+    rota: "/conta/google",
   },
 ] as const;
 

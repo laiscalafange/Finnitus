@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { Text, TextInput } from "@/shared/components/Texto";
 import { useMoedaVisivel } from "@/features/configuracoesContext";
+import { useFinanceiro } from "@/features/financeiroContext";
 
 import {
   listarEventosDoDispositivo,
@@ -566,6 +567,7 @@ function GaugeCircular({
 // ─────────────────────────────────────────────
 
 export default function Calendario() {
+  const { carregarTransacoes } = useFinanceiro();
   const router = useRouter();
   const formatarValorCalendario = useMoedaVisivel();
 
@@ -1075,6 +1077,9 @@ const percentualRestanteMes =
         data: novaData,
       });
 
+      void carregarTransacoes().catch(() => {
+        console.warn("Não foi possível sincronizar a lista de movimentações.");
+      });
       setMovimentacaoEmEdicao(null);
       // Se mudar de mês, mostramos o mês onde a movimentação foi salva.
       const novoMes = `${novaData.slice(0, 7)}-01`;
@@ -2304,6 +2309,9 @@ const ehSuspeito =
 
                   setEventoEmRevisao(null);
 
+                  void carregarTransacoes().catch(() => {
+                    console.warn("Não foi possível sincronizar a lista de movimentações.");
+                  });
                   setRecarregarCalendario(
                     (atual) => atual + 1
                   );
