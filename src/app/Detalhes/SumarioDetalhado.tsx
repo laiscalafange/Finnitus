@@ -1,7 +1,7 @@
 import { ScrollView, View, useWindowDimensions } from "react-native";
 import { Text } from "@/shared/components/Texto";
 
-import { VictoryArea, VictoryAxis, VictoryChart } from "victory-native";
+import { VictoryArea, VictoryAxis, VictoryChart } from "@/shared/components/Graficos";
 
 import { HeaderInterno } from "../../shared/components/Header";
 import { BackgroundGradient } from "@/shared/components/backgroundGradient";

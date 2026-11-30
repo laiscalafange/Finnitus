@@ -13,7 +13,7 @@ import {
   VictoryBar,
   VictoryChart,
   VictoryLabel,
-} from "victory-native";
+} from "@/shared/components/Graficos";
 
 import { HeaderInterno } from "../../shared/components/Header";
 import { BackgroundGradient } from "@/shared/components/backgroundGradient";

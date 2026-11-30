@@ -4,7 +4,7 @@ import { Rotas } from '../../shared/constants/Rotas'
 
 function BarraInferior() {
   const router = useRouter()
-  const pathname = usePathname()
+  const pathname = usePathname() ?? ''
 
   const abaAtiva = pathname.includes('paginaInicial') ? 'home'
     : pathname.includes('calendario') ? 'calendario'
