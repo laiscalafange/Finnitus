@@ -1,76 +1,129 @@
-# Welcome to your Expo app 👋
+# Finnitus
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+**Aplicativo de planejamento financeiro pessoal**, desenvolvido como Trabalho de Conclusão de Curso do Técnico em Desenvolvimento de Sistemas da ETEC Jaraguá, em 2026.
 
-## Get started
+O Finnitus ajuda jovens com renda própria e trabalhadores a responder a uma pergunta do dia a dia: **depois de pagar as próximas contas, quanto consigo guardar para a minha meta?**
 
-1. Install dependencies
+O aplicativo reúne movimentações, vencimentos e reservas para que a pessoa possa planejar o mês e rever suas escolhas quando surgir um imprevisto.
 
-   ```bash
-   npm install
-   ```
+[Conheça o projeto](https://finnitus-site.onrender.com/) · [Baixe o APK para Android](https://expo.dev/artifacts/eas/DgUXG5OFCB-x6sixUbF0aWyRq8YSgvPxKMfvGW2tCNs.apk)
 
-2. Start the app
+## O que dá para fazer
 
-   ```bash
-   npx expo start
-   ```
+| Recurso | Como usar |
+| --- | --- |
+| Gestão financeira | Registrar receitas e despesas e criar categorias que façam sentido para a própria rotina. |
+| Calendário | Consultar os compromissos de cada dia e filtrar os eventos financeiros para acompanhar vencimentos. |
+| Dashboard | Alternar entre semana e mês para acompanhar entradas, gastos e economia no período. |
+| Metas e reserva | Definir um objetivo, registrar aportes e retiradas e consultar o histórico para acompanhar o progresso. |
+| Plano B | Registrar um imprevisto, consultar sugestões para reorganizar o orçamento e revisitar os planos anteriores. |
 
-In the output, you'll find options to open the app in a
+## Como o projeto funciona
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+A interface foi desenvolvida em **React Native com Expo**. O Expo Router organiza a navegação entre as telas.
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+Quando a pessoa registra uma despesa, o aplicativo envia os dados à API REST em **Node.js, Express e TypeScript**. A API usa **Prisma** para gravar a movimentação em **PostgreSQL**.
 
-## Login com Google
+Na versão apresentada no TCC, a API foi hospedada no Render e o banco no Neon.
 
-- Defina `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` no aplicativo e `GOOGLE_CLIENT_ID` no backend com o mesmo ID do cliente OAuth do tipo **Aplicativo da Web**.
-- No Google Cloud, adicione a origem do aplicativo web em **Origens JavaScript autorizadas**, com protocolo e porta quando necessário. No backend, inclua a mesma origem em `CORS_ORIGINS`.
-- No Android, cadastre o nome do pacote e o SHA-1 do certificado usado para assinar cada build. O iOS precisa de `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` e `GOOGLE_IOS_URL_SCHEME` com o esquema de URL do cliente iOS. Use um build nativo para testar no celular.
-- Aplique as migrations antes de disponibilizar a API atualizada. Contas novas retomam a configuração financeira a partir da última etapa salva. Quem já usa e-mail e senha pode vincular a conta Google em **Configurações → Conta Google**.
-- Antes de publicar, teste com uma conta Google real na origem web configurada e nos builds assinados de Android e iOS. O teste de integração usa uma identidade Google simulada e verifica a API, a vinculação e a retomada da configuração.
+| Diretório | Conteúdo |
+| --- | --- |
+| [src/app](./src/app) | Telas e rotas do aplicativo |
+| [src/features](./src/features) | Componentes e lógica das funcionalidades |
+| [src/shared](./src/shared) | Componentes e constantes compartilhados |
+| [src/backend](./src/backend) | API e testes do back-end |
+| [src/backend/prisma](./src/backend/prisma) | Modelo de dados e migrações do banco |
 
-[Configuração do Google Identity Services](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
+## Executar localmente
 
-## Get a fresh project
+Tenha Git, Node.js, npm e um banco PostgreSQL de desenvolvimento disponível.
 
-When you're ready, run:
+A API e o aplicativo são iniciados em terminais separados.
+
+### 1. Preparar a API
 
 ```bash
-npm run reset-project
+git clone https://github.com/laiscalafange/Finnitus.git
+cd Finnitus/src/backend
+npm install
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Copie o arquivo [src/backend/.env.example](./src/backend/.env.example) para um arquivo chamado `.env` na mesma pasta.
 
-### Other setup steps
+Preencha `DATABASE_URL` com a URL do seu banco de desenvolvimento e `JWT_SECRET` com uma chave aleatória de pelo menos 32 caracteres.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Para testar fluxos que enviam e-mail, configure também um dos provedores indicados no arquivo de exemplo.
 
-## Learn more
+Ainda em `src/backend`, aplique as migrações, gere o cliente Prisma e inicie a API:
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+npx prisma migrate deploy
+npm run generate
+npm run dev
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Por padrão, a API escuta na porta `3333`.
 
-## Join the community
+### 2. Abrir o aplicativo
 
-Join our community of developers creating universal apps.
+Em outro terminal, abra a pasta raiz `Finnitus` e execute:
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```bash
+npm install
+```
 
-npm install react-native-responsive-fontsize
+Crie um arquivo `.env` nessa pasta com o endereço da API.
 
-npx expo install @expo-google-fonts/raleway
+Para usar o navegador no mesmo computador:
 
-npx expo install @expo-google-fonts/quicksand
+```dotenv
+EXPO_PUBLIC_API_URL=http://localhost:3333
+```
 
-npx expo install lucide-react-native react-native-svgnpx expo
+Inicie a versão web:
 
-npx expo install expo-linear-gradient
+```bash
+npm run web
+```
+
+Para testar em um celular Android conectado à mesma rede, troque `localhost` pelo IP local do computador no arquivo `.env`.
+
+Com o ambiente Android configurado e o dispositivo conectado para depuração, execute na raiz:
+
+```bash
+npm run android
+```
+
+<details>
+<summary>Configurar o login com Google</summary>
+
+Use o mesmo ID de cliente OAuth do tipo **Aplicativo da Web** em `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` no aplicativo e em `GOOGLE_CLIENT_ID` na API.
+
+Para o teste no navegador, cadastre a origem do aplicativo nas origens JavaScript autorizadas do Google Cloud e em `CORS_ORIGINS` no back-end.
+
+No Android, cadastre o nome do pacote e a impressão digital SHA-1 do certificado que assina a compilação.
+
+No iOS, configure também `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` e `GOOGLE_IOS_URL_SCHEME`.
+
+Teste o login no celular com uma compilação nativa.
+
+Quem já usa e-mail e senha pode vincular sua conta em **Configurações → Conta Google**.
+
+</details>
+
+## Equipe
+
+| Integrante | Atuação no TCC |
+| --- | --- |
+| Laís | Gestão do projeto, desenvolvimento do back-end e integração com o aplicativo |
+| Julia | Desenvolvimento do back-end |
+| Giovana | Documentação e desenvolvimento do front-end |
+| Evelyn | Prototipação e desenvolvimento do front-end |
+
+**Orientação:** Prof. Robson
+
+**Instituição:** ETEC Jaraguá
+
+**Curso:** Técnico em Desenvolvimento de Sistemas
+
+**Ano:** 2026
